@@ -19,16 +19,8 @@ inline constexpr Depth MAX_PLY = 128;
 
 inline constexpr std::size_t MAX_THREADS = 8;
 
-inline constexpr std::size_t MAX_TYPES = 11;
-
-inline constexpr std::size_t MAX_RANKS = 14;
-inline constexpr std::size_t MAX_FILES = 14;
-
-// Pocket (pieces in hand) for drop variants: up to MAX_IN_HAND of one kind
-// (all 16 pawns) over MAX_DROP_TYPES piece-type slots -- Seirawan's 8 types
-// (its gated 7th/8th included) is the widest drop variant.
+// Most of one kind a pocket can hold: all 16 pawns.
 inline constexpr std::size_t MAX_IN_HAND = 16;
-inline constexpr std::size_t MAX_DROP_TYPES = 8;
 
 inline constexpr std::size_t MAX_HISTORY_LEN = 256;
 
@@ -55,9 +47,10 @@ enum class Piece {
     None,
 };
 
-inline const std::string PieceChars = "PNKBRQISFWUCGVMDHEA";
+inline constexpr std::string_view PieceChars = "PNKBRQISFWUCGVMDHEA";
 
-inline const std::array<std::string, static_cast<std::size_t>(Piece::None)>
+inline constexpr std::array<std::string_view,
+                            static_cast<std::size_t>(Piece::None)>
     PieceNames{"Pawn",   "Knight",     "King",        "Bishop",     "Rook",
                "Queen",  "Alfil",      "Dabbaba",     "Ferz",       "Wazir",
                "Horse",  "Camel",      "Grasshopper", "Wildebeest", "General",

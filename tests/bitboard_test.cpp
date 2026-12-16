@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -206,6 +207,25 @@ TYPED_TEST(BitboardTest, Between) {
                 }
 }
 
+TYPED_TEST(BitboardTest, AlgebraicRoundTrip) {
+    using G = Geo<TypeParam>;
+    const auto name = [](std::size_t f, std::size_t rank) {
+        return static_cast<char>('a' + f) + std::to_string(rank);
+    };
+    for (std::size_t r = 0; r < G::M; ++r)
+        for (std::size_t f = 0; f < G::N; ++f) {
+            EXPECT_EQ(TypeParam::squareToAlgebraic(G::bitOf(r, f)),
+                      name(f, G::M - r));
+            EXPECT_EQ(TypeParam::algebraicToSquare(name(f, G::M - r)),
+                      G::bitOf(r, f))
+                << name(f, G::M - r);
+        }
+    for (const std::string &bad : std::vector<std::string>{
+             name(G::N, 1), name(0, 0), name(0, G::M + 1), "-", "a", "a1x"})
+        EXPECT_EQ(TypeParam::algebraicToSquare(bad), TypeParam::noSquare())
+            << bad;
+}
+
 // A couple of concrete cases that pin the exact internal layout numbers, so a
 // future change to the addressing scheme trips here with obvious values.
 TEST(BitboardConcrete, Layout8x8) {
@@ -214,6 +234,13 @@ TEST(BitboardConcrete, Layout8x8) {
     EXPECT_EQ(BB::squareToBitboard(0).south().leastSquare(), 8u);
     EXPECT_EQ(BB::squareToBitboard(63).mostSquare(), 63u);
     EXPECT_EQ((~BB{}).count(), 64u);
+}
+
+TEST(BitboardConcrete, FromAlgebraic8x8) {
+    using BB = Bitboard<8, 8>;
+    constexpr BB both = BB::fromAlgebraic({"a8", "h1"});
+    EXPECT_EQ(both, BB::squareToBitboard(0) | BB::squareToBitboard(63));
+    EXPECT_TRUE(BB::fromAlgebraic({}).empty());
 }
 
 // 3x5: innerCols=8, stored in two 16-bit words. Rank 2 (bit 16) lives in the

@@ -43,9 +43,11 @@ template <Variant V> struct Castles {
                          const std::array<Square, 2> &kingRooks,
                          const std::array<Square, 2> &queenRooks);
 
-    std::array<std::string, 16> castleStrings = {
-        "-", "K",  "Q",  "KQ",  "k",  "Kk",  "Qk",  "KQk",
-        "q", "Kq", "Qq", "KQq", "kq", "Kkq", "Qkq", "KQkq"};
+    // One letter per right, in castleRights' bit order. FRC names rooks by
+    // file.
+    std::array<char, 4> castleChars{'K', 'Q', 'k', 'q'};
+
+    std::string castleString(std::uint8_t mask) const;
 };
 
 template <Variant V>
@@ -69,13 +71,12 @@ class Position {
     [[no_unique_address]] Util::Conditional<Ruleset<V>::Nonrectangle, Bits<V>>
         wall;
     [[no_unique_address]] Util::Conditional<
-        Ruleset<V>::Pocket, Util::Table<std::size_t, 2, Ruleset<V>::types>>
-        pockets;
+        !Ruleset<V>::drops.empty(),
+        Util::Table<std::size_t, 2, Ruleset<V>::drops.size()>> pockets;
     [[no_unique_address]] Util::Conditional<
         Ruleset<V>::Petrified || V == Variant::Duck, Bits<V>> bricks;
     [[no_unique_address]] Util::Conditional<Ruleset<V>::Points,
                                             std::array<std::size_t, 2>> points;
-    [[no_unique_address]] Util::Conditional<Ruleset<V>::Hill, Bits<V>> hill;
     [[no_unique_address]] Util::Conditional<
         Ruleset<V>::EnPassant, std::array<Square, MAX_HISTORY_LEN>> enPassant;
     [[no_unique_address]] Util::Conditional<Ruleset<V>::Castling, Castles<V>>
@@ -107,7 +108,7 @@ class Position {
 
     std::string moveUCI(const Move<V> &) const;
 
-    void readFen(std::string);
+    void readFen(std::string_view);
     std::string makeFen() const;
 
     void empty();
@@ -131,6 +132,9 @@ class Position {
 
     bool insufficient() const
         requires(Ruleset<V>::Insufficient != 0);
+
+    bool onHill(const Color &) const
+        requires(!Ruleset<V>::hill.empty());
 
     int thisPassant() const
         requires(Ruleset<V>::EnPassant)

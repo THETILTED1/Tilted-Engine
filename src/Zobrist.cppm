@@ -2,7 +2,7 @@ export module Zobrist;
 
 import std;
 export import Consts;
-import Bitboard;
+import Variants;
 import Util;
 
 namespace Tilted::Zobrist {
@@ -14,16 +14,22 @@ constexpr Hash SEED = 0xD1B54A32D192ED03;
 template <Variant V>
 constexpr std::size_t footprint = Ruleset<V>::types * Bits<V>::noSquare();
 
-constexpr auto footprints = []<std::size_t... V>(std::index_sequence<V...>) {
-    return std::array{footprint<static_cast<Variant>(V)>...};
-}(std::make_index_sequence<VARIANTS>{});
-
-constexpr std::size_t MAX_KEYS = [] {
+template <typename F> consteval std::size_t maxOverVariants(F f) {
     std::size_t max = 0;
-    for (std::size_t f : footprints)
-        max = std::max(max, f);
+    Util::staticFor<VARIANTS>([&]<std::size_t I>() {
+        max = std::max(max, f.template operator()<static_cast<Variant>(I)>());
+    });
     return max;
-}();
+}
+
+constexpr std::size_t MAX_KEYS =
+    maxOverVariants([]<Variant V>() { return footprint<V>; });
+constexpr std::size_t MAX_DROP_TYPES =
+    maxOverVariants([]<Variant V>() { return Ruleset<V>::drops.size(); });
+constexpr std::size_t MAX_FILES =
+    maxOverVariants([]<Variant V>() { return Bits<V>::cols(); });
+constexpr std::size_t MAX_SQUARES =
+    maxOverVariants([]<Variant V>() { return Bits<V>::noSquare(); });
 
 constexpr auto pieceKeys = [] {
     std::array<std::array<Hash, MAX_KEYS>, 2> table{};
@@ -54,14 +60,14 @@ constexpr auto pocketKeys = [] {
     Util::Table<Hash, 2, MAX_DROP_TYPES, MAX_IN_HAND + 1> table{};
     Util::Random rng{SEED + 3};
     for (auto &color : table)
-        for (auto &type : color)
-            for (auto &count : type)
+        for (auto &slot : color)
+            for (auto &count : slot)
                 count = rng();
     return table;
 }();
 
 constexpr auto brickKeys = [] {
-    std::array<Hash, MAX_RANKS * std::bit_ceil(MAX_FILES)> table{};
+    std::array<Hash, MAX_SQUARES> table{};
     Util::Random rng{SEED + 4};
     for (auto &k : table)
         k = rng();
@@ -85,9 +91,9 @@ export constexpr Hash enPassant(std::size_t file) {
     return enPassantKeys[file];
 }
 
-// Key for holding `count` of droppable type `type` in `color`'s pocket.
-export constexpr Hash pocket(Color color, std::size_t type, std::size_t count) {
-    return pocketKeys[color][type][count];
+// `slot` is the piece's place in Ruleset<V>::drops, not its type index.
+export constexpr Hash pocket(Color color, std::size_t slot, std::size_t count) {
+    return pocketKeys[color][slot][count];
 }
 
 export constexpr Hash brick(Square square) { return brickKeys[square]; }

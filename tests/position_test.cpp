@@ -1,11 +1,13 @@
 // Position tests. Castling geometry is checked against an independent algebraic
 // reference (g1/f1, c1/d1 and their wide-board equivalents) for every variant
 // whose Ruleset enables castling.
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
+#include <type_traits>
 
 #include <gtest/gtest.h>
 
@@ -17,9 +19,9 @@ namespace Zobrist = Tilted::Zobrist;
 using Tilted::Bits;
 using Tilted::Black;
 using Tilted::Castles;
+using Tilted::Color;
 using Tilted::Hash;
 using Tilted::MAX_HISTORY_LEN;
-using Tilted::Color;
 using Tilted::Move;
 using Tilted::Piece;
 using Tilted::PieceIndex;
@@ -36,13 +38,14 @@ template <Variant V> struct Dests {
 };
 
 template <Variant V> Dests<V> destsOf(Color c) {
-    return {Move<V>::algebraic(Castles<V>::kingKingTo[c]),
-            Move<V>::algebraic(Castles<V>::kingRookTo[c]),
-            Move<V>::algebraic(Castles<V>::kingQueenTo[c]),
-            Move<V>::algebraic(Castles<V>::queenRookTo[c])};
+    return {Bits<V>::squareToAlgebraic(Castles<V>::kingKingTo[c]),
+            Bits<V>::squareToAlgebraic(Castles<V>::kingRookTo[c]),
+            Bits<V>::squareToAlgebraic(Castles<V>::kingQueenTo[c]),
+            Bits<V>::squareToAlgebraic(Castles<V>::queenRookTo[c])};
 }
 
-// Castling destinations for a variant, given the back rank each color castles on.
+// Castling destinations for a variant, given the back rank each color castles
+// on.
 template <Variant V>
 void expectDests(const Dests<V> &white, const Dests<V> &black) {
     static_assert(Ruleset<V>::Castling, "variant does not castle");
@@ -111,7 +114,8 @@ template <Variant V> void expectWellFormed() {
         }
     }
 
-    // Rooks land on the inner side of their king, so the king is always outside.
+    // Rooks land on the inner side of their king, so the king is always
+    // outside.
     EXPECT_GT(C::kingKingTo[White], C::kingRookTo[White]);
     EXPECT_LT(C::kingQueenTo[White], C::queenRookTo[White]);
 }
@@ -124,7 +128,7 @@ TEST(CastlesTest, WellFormed) {
     expectWellFormed<Variant::Duck>();
 }
 
-// rights() must agree with the q k Q K layout that castleStrings encodes: each
+// rights() must agree with the q k Q K layout that castleString spells: each
 // color owns two adjacent bits, together covering the mask and nothing more.
 TEST(CastlesTest, RightsMasks) {
     Castles<Variant::Chess> c{};
@@ -136,16 +140,18 @@ TEST(CastlesTest, RightsMasks) {
     EXPECT_EQ(c.rights(White) & c.rights(Black), 0);
     EXPECT_EQ(c.rights(White) | c.rights(Black), 0b1111);
 
-    // Cross-check against castleStrings: every index within a color's mask must
+    // Cross-check against castleString: every index within a color's mask must
     // name only that color's letters, upper case for White and lower for Black.
     for (std::size_t i = 0; i < 16; ++i) {
-        const std::string_view s = c.castleStrings[i];
+        const std::string s = c.castleString(static_cast<std::uint8_t>(i));
         for (char ch : s) {
             if (ch == '-')
                 continue;
             const bool upper = ch == 'K' || ch == 'Q';
-            const std::uint8_t owner = upper ? c.rights(White) : c.rights(Black);
-            EXPECT_NE(i & owner, 0u) << "index " << i << " spells '" << s << "'";
+            const std::uint8_t owner =
+                upper ? c.rights(White) : c.rights(Black);
+            EXPECT_NE(i & owner, 0u)
+                << "index " << i << " spells '" << s << "'";
         }
     }
 
@@ -154,17 +160,19 @@ TEST(CastlesTest, RightsMasks) {
     EXPECT_EQ(Castles<Variant::Gothic>{}.rights(Black), 0b1100);
 }
 
-// rightsChange is indexed by internal bit index, so it must span the padded board.
+// rightsChange is indexed by internal bit index, so it must span the padded
+// board.
 TEST(CastlesTest, RightsChangeSpansBoard) {
     EXPECT_EQ(Castles<Variant::Chess>{}.rightsChange.size(), 8u * 8u);
     EXPECT_EQ(Castles<Variant::Gothic>{}.rightsChange.size(), 8u * 16u);
     EXPECT_EQ(Castles<Variant::XXL>{}.rightsChange.size(), 14u * 16u);
 }
 
-// Position is only instantiable for variants in Ruleset<V>::Supported. These also
-// exercise the explicit instantiations: pieceAt is defined solely in the
+// Position is only instantiable for variants in Ruleset<V>::Supported. These
+// also exercise the explicit instantiations: pieceAt is defined solely in the
 // implementation unit, so this separate TU can only reach it via the emitted
-// symbol -- a missing `template class Position<...>` shows up as a link failure.
+// symbol -- a missing `template class Position<...>` shows up as a link
+// failure.
 TEST(PositionTest, PieceAtReportsTheDenseTypeIndex) {
     Position<Variant::Chess> p{};
     constexpr int PAWN = PieceIndex<Variant::Chess>(Piece::Pawn);
@@ -179,8 +187,8 @@ TEST(PositionTest, PieceAtReportsTheDenseTypeIndex) {
     EXPECT_EQ(p.pieceAt(0), -1) << "untouched square stays empty";
 }
 
-// One call per explicit instantiation, so a variant left out of the implementation
-// unit fails to link rather than going unnoticed.
+// One call per explicit instantiation, so a variant left out of the
+// implementation unit fails to link rather than going unnoticed.
 template <Variant V> void expectSupportedLinks() {
     Position<V> p{};
     EXPECT_EQ(p.pieceAt(0), -1);
@@ -197,6 +205,7 @@ TEST(PositionTest, EverySupportedVariantInstantiatesAndLinks) {
     expectSupportedLinks<Variant::Chess>();
     expectSupportedLinks<Variant::Antichess>();
     expectSupportedLinks<Variant::Horde>();
+    expectSupportedLinks<Variant::KingOfTheHill>();
     expectSupportedLinks<Variant::Chaturanga>();
     expectSupportedLinks<Variant::Paradigm>();
     expectSupportedLinks<Variant::XXL>();
@@ -209,7 +218,10 @@ TEST(PositionTest, BoardAccessorsPartitionByColor) {
     Position<Variant::Chess> p{};
     constexpr int PAWN = PieceIndex<Variant::Chess>(Piece::Pawn);
 
-    for (Square s : {48, 49}) { p.pieces[PAWN].toggle(s); p.sides[White].toggle(s); }
+    for (Square s : {48, 49}) {
+        p.pieces[PAWN].toggle(s);
+        p.sides[White].toggle(s);
+    }
     p.pieces[PAWN].toggle(8);
     p.sides[Black].toggle(8);
 
@@ -222,14 +234,12 @@ TEST(PositionTest, BoardAccessorsPartitionByColor) {
     EXPECT_EQ(p.those(White, PAWN) | p.those(Black, PAWN), p.any(PAWN));
     EXPECT_TRUE((p.those(White, PAWN) & p.those(Black, PAWN)).empty());
 
-    // All four must work through a const Position -- isChecked/insufficient are const.
+    // All four must work through a const Position -- isChecked/insufficient are
+    // const.
     const Position<Variant::Chess> &cp = p;
     EXPECT_EQ(cp.occupied().count(), 3u);
     EXPECT_EQ(cp.pieceAt(48), PAWN);
 }
-
-
-
 
 template <Variant V> bool onlyPawnsIn(const std::string &fen) {
     Position<V> p{};
@@ -323,7 +333,8 @@ TEST(PositionTest, EmptyUsesNoSquareForEnPassant) {
 
     EXPECT_EQ(Bits<Variant::Chess>::noSquare(), 64u);
     EXPECT_EQ(p.enPassant[0], Bits<Variant::Chess>::noSquare());
-    EXPECT_EQ(p.enPassant[MAX_HISTORY_LEN - 1], Bits<Variant::Chess>::noSquare());
+    EXPECT_EQ(p.enPassant[MAX_HISTORY_LEN - 1],
+              Bits<Variant::Chess>::noSquare());
     EXPECT_NE(p.enPassant[0], 0u) << "zero is square a8, not 'no target'";
 
     // Padded boards: noSquare() is past the padded stride, not the file count.
@@ -339,7 +350,8 @@ TEST(PositionTest, EmptyThenBeginZobristHasNoEnPassantTerm) {
     dirty(a);
     a.empty();
     a.beginZobrist();
-    EXPECT_EQ(a.hashes[0], 0u) << "no pieces, Black to move, no castling rights";
+    EXPECT_EQ(a.hashes[0], 0u)
+        << "no pieces, Black to move, no castling rights";
 
     Position<Variant::Chaturanga> c{}; // neither
     dirty(c);
@@ -351,7 +363,8 @@ TEST(PositionTest, EmptyThenBeginZobristHasNoEnPassantTerm) {
     dirty(p);
     p.empty();
     p.beginZobrist();
-    EXPECT_EQ(p.hashes[0], Zobrist::castling(0)) << "castling(0) and nothing else";
+    EXPECT_EQ(p.hashes[0], Zobrist::castling(0))
+        << "castling(0) and nothing else";
 }
 
 TEST(PositionTest, EmptyIsIdempotentAcrossVariants) {
@@ -372,38 +385,23 @@ TEST(PositionTest, EmptyIsIdempotentAcrossVariants) {
     EXPECT_EQ(x.enPassant[0], Bits<Variant::XXL>::noSquare());
 }
 
-// Move's bit layout is private, so Enc rebuilds it. MoveEncoderMatchesMoveItself
-// pins it against Move: a wrong layout would quietly make every move fiction.
+// Names a move's parts, so a test reads as the move it plays.
 template <Variant V> struct Enc {
-    static constexpr std::size_t sq = std::bit_width(Bits<V>::noSquare() - 1);
-    static constexpr std::size_t pc = std::bit_width(Ruleset<V>::types - 1);
-    static constexpr std::size_t movingBit = 2 * sq;
-    static constexpr std::size_t endingBit = movingBit + pc;
-    static constexpr std::size_t victimBit = endingBit + pc;
-    static constexpr std::size_t capturingBit = victimBit + pc;
-    static constexpr std::size_t castlingBit = capturingBit + 1;
-    static constexpr std::size_t enPassantBit =
-        castlingBit + Ruleset<V>::Castling;
-    static constexpr std::size_t doublePushBit = enPassantBit + 1;
-
     struct Spec {
         Square from = 0, to = 0;
-        int moving = 0, ending = -1, victim = 0;
-        bool capturing = false, castling = false, enPassant = false,
-             doublePush = false;
+        int moving = 0, ending = -1, victim = -1;
+        bool castling = false, enPassant = false, doublePush = false;
     };
 
     static Move<V> move(const Spec &s) {
-        const auto flag = [](bool on, std::size_t at) {
-            return std::uint32_t(on) << at;
-        };
-        return Move<V>{
-            std::uint32_t(s.from) | (std::uint32_t(s.to) << sq) |
-            (std::uint32_t(s.moving) << movingBit) |
-            (std::uint32_t(s.ending < 0 ? s.moving : s.ending) << endingBit) |
-            (std::uint32_t(s.victim) << victimBit) |
-            flag(s.capturing, capturingBit) | flag(s.castling, castlingBit) |
-            flag(s.enPassant, enPassantBit) | flag(s.doublePush, doublePushBit)};
+        if (s.castling)
+            return Move<V>::castle(s.from, s.to);
+        if (s.enPassant)
+            return Move<V>::enPassant(s.from, s.to);
+        if (s.doublePush)
+            return Move<V>::doublePush(s.from, s.to);
+        return Move<V>::promotion(s.from, s.to, s.moving,
+                                  s.ending < 0 ? s.moving : s.ending, s.victim);
     }
 
     // Algebraic (rank, file) as an internal square: a8 is 0, rank 1 last.
@@ -431,7 +429,8 @@ void history(Position<V> &p, std::initializer_list<Hash> hs) {
 }
 
 // beginZobrist() rebuilds a hash from the boards alone and works off ply 0,
-// hence the copy down. Any key an incremental update forgot shows as a mismatch.
+// hence the copy down. Any key an incremental update forgot shows as a
+// mismatch.
 template <Variant V> Hash scratchHash(const Position<V> &p) {
     Position<V> fresh{};
     fresh.empty();
@@ -526,7 +525,8 @@ TEST(PositionTest, ReadFenReadsShredderCastlingWhenFRC) {
 
     EXPECT_EQ(p.castles.castleRights[0], 0b1111);
     EXPECT_EQ(p.castles.kingFrom[White], E::at(1, 4));
-    EXPECT_EQ(p.castles.kingRookFrom[White], E::at(1, 5)) << "f1, not the corner";
+    EXPECT_EQ(p.castles.kingRookFrom[White], E::at(1, 5))
+        << "f1, not the corner";
     EXPECT_EQ(p.castles.queenRookFrom[White], E::at(1, 3)) << "d1";
     EXPECT_EQ(p.castles.kingRookFrom[Black], E::at(8, 5));
     EXPECT_EQ(p.castles.queenRookFrom[Black], E::at(8, 3));
@@ -548,11 +548,13 @@ TEST(PositionTest, ReadFenHandlesWideBoards) {
     start.setStartPos();
     // PieceChars spells Chancellor 'E' and Archbishop 'H', not the 'C' and 'A'
     // that Capablanca FENs use elsewhere.
-    p.readFen("rnbqekhbnr/pppppppppp/10/10/10/10/PPPPPPPPPP/RNBQEKHBNR w - - 0 1");
+    p.readFen(
+        "rnbqekhbnr/pppppppppp/10/10/10/10/PPPPPPPPPP/RNBQEKHBNR w - - 0 1");
 
     EXPECT_EQ(p.pieces, start.pieces);
     EXPECT_EQ(p.sides, start.sides);
-    EXPECT_EQ(p.pieceAt(G::at(8, 9)), G::index(Piece::Rook)) << "j8, the last file";
+    EXPECT_EQ(p.pieceAt(G::at(8, 9)), G::index(Piece::Rook))
+        << "j8, the last file";
     expectConsistent(p);
 }
 
@@ -610,7 +612,8 @@ TEST(PositionTest, ForgetLeavesWhatReadFenWould) {
                              .doublePush = true}));
     played.forget();
 
-    loaded.readFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+    loaded.readFen(
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
 
     EXPECT_EQ(played.pieces, loaded.pieces);
     EXPECT_EQ(played.sides, loaded.sides);
@@ -631,11 +634,7 @@ TEST(PositionTest, MoveEncoderMatchesMoveItself) {
                                             .to = E::at(4, 4),
                                             .moving = knight,
                                             .ending = queen,
-                                            .victim = rook,
-                                            .capturing = true,
-                                            .castling = true,
-                                            .enPassant = true,
-                                            .doublePush = true});
+                                            .victim = rook});
 
     EXPECT_EQ(m.from(), E::at(2, 4));
     EXPECT_EQ(m.to(), E::at(4, 4));
@@ -643,14 +642,15 @@ TEST(PositionTest, MoveEncoderMatchesMoveItself) {
     EXPECT_EQ(m.ending(), queen);
     EXPECT_EQ(m.victim(), rook);
     EXPECT_TRUE(m.capturing());
-    EXPECT_TRUE(m.castling());
-    EXPECT_TRUE(m.enPassant());
-    EXPECT_TRUE(m.doublePush());
+    EXPECT_FALSE(m.castling());
+    EXPECT_FALSE(m.enPassant());
+    EXPECT_FALSE(m.doublePush());
 
-    EXPECT_EQ(Move<Variant::Chess>::algebraic(E::at(2, 4)), "e2");
-    EXPECT_EQ(Move<Variant::Chess>::algebraic(E::at(8, 0)), "a8");
-    EXPECT_EQ(Move<Variant::Chess>::algebraic(E::at(1, 7)), "h1");
-    EXPECT_EQ(Move<Variant::Gothic>::algebraic(Enc<Variant::Gothic>::at(2, 4)),
+    EXPECT_EQ(Bits<Variant::Chess>::squareToAlgebraic(E::at(2, 4)), "e2");
+    EXPECT_EQ(Bits<Variant::Chess>::squareToAlgebraic(E::at(8, 0)), "a8");
+    EXPECT_EQ(Bits<Variant::Chess>::squareToAlgebraic(E::at(1, 7)), "h1");
+    EXPECT_EQ(Bits<Variant::Gothic>::squareToAlgebraic(
+                  Enc<Variant::Gothic>::at(2, 4)),
               "e2");
 }
 
@@ -709,7 +709,8 @@ TEST(PositionTest, PassMoveHandsOverTheTurn) {
     EXPECT_EQ(p.pieces, pieces) << "a pass touches no piece";
     EXPECT_EQ(p.sides, sides);
     EXPECT_EQ(p.thisHash(), before ^ Zobrist::turn()) << "only the turn flips";
-    EXPECT_EQ(p.sinceReset(), 1) << "a pass is reversible, so the clock runs on";
+    EXPECT_EQ(p.sinceReset(), 1)
+        << "a pass is reversible, so the clock runs on";
     EXPECT_EQ(p.lastPlayed().data, 0u) << "the null move";
     EXPECT_EQ(p.castles.castleRights[1], p.castles.castleRights[0]);
 
@@ -729,9 +730,11 @@ TEST(PositionTest, PassMoveForfeitsEnPassantWhereItExists) {
 
     p.passMove();
     EXPECT_EQ(p.thisPassant(), Bits<Variant::Chess>::noSquare());
-    EXPECT_EQ(p.thisHash(), before ^ Zobrist::turn() ^ Zobrist::enPassant(file));
+    EXPECT_EQ(p.thisHash(),
+              before ^ Zobrist::turn() ^ Zobrist::enPassant(file));
 
-    // Chaturanga has neither rule, so passing must compile without either field.
+    // Chaturanga has neither rule, so passing must compile without either
+    // field.
     Position<Variant::Chaturanga> c{};
     c.setStartPos();
     const Hash start = c.thisHash();
@@ -781,23 +784,21 @@ TEST(PositionTest, MakeMoveMovesCapturesAndPromotes) {
     capture.makeMove(E::move({.from = E::at(1, 0),
                               .to = E::at(8, 0),
                               .moving = rook,
-                              .victim = knight,
-                              .capturing = true}));
+                              .victim = knight}));
     EXPECT_EQ(capture.pieceAt(E::at(8, 0)), rook) << "victim replaced";
     EXPECT_TRUE(capture.sides[White].test(E::at(8, 0)));
     EXPECT_FALSE(capture.sides[Black].test(E::at(8, 0)));
     expectConsistent(capture);
 
-    // A promotion capture is the awkward one: moving, ending and victim all land
-    // on the pawn board or the queen board rather than one each.
+    // A promotion capture is the awkward one: moving, ending and victim all
+    // land on the pawn board or the queen board rather than one each.
     Position<Variant::Chess> promote{};
     promote.readFen("1p2k3/P7/8/8/8/8/8/4K3 w - - 0 1");
     promote.makeMove(E::move({.from = E::at(7, 0),
                               .to = E::at(8, 1),
                               .moving = pawn,
                               .ending = queen,
-                              .victim = pawn,
-                              .capturing = true}));
+                              .victim = pawn}));
     EXPECT_TRUE(promote.pieces[pawn].empty()) << "both pawns left the board";
     EXPECT_EQ(promote.pieceAt(E::at(8, 1)), queen);
     expectConsistent(promote);
@@ -812,9 +813,9 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
                         .to = E::at(6, 4),
                         .moving = pawn,
                         .victim = pawn,
-                        .capturing = true,
                         .enPassant = true}));
-    EXPECT_EQ(w.pieceAt(E::at(5, 4)), -1) << "the victim stood beside, not under";
+    EXPECT_EQ(w.pieceAt(E::at(5, 4)), -1)
+        << "the victim stood beside, not under";
     EXPECT_EQ(w.pieceAt(E::at(6, 4)), pawn);
     EXPECT_EQ(w.thisPassant(), Bits<Variant::Chess>::noSquare()) << "spent";
     expectConsistent(w);
@@ -825,7 +826,6 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
                         .to = E::at(3, 4),
                         .moving = pawn,
                         .victim = pawn,
-                        .capturing = true,
                         .enPassant = true}));
     EXPECT_EQ(b.pieceAt(E::at(4, 4)), -1) << "behind runs the other way";
     expectConsistent(b);
@@ -901,13 +901,12 @@ TEST(PositionTest, MakeMoveTracksTheHalfmoveClock) {
     q.makeMove(E::move({.from = E::at(1, 0),
                         .to = E::at(8, 0),
                         .moving = rook,
-                        .victim = knight,
-                        .capturing = true}));
+                        .victim = knight}));
     EXPECT_EQ(q.sinceReset(), 0) << "so is a capture";
 }
 
-// A round trip alone would pass on a pair of no-ops, so the forward direction is
-// pinned above; this covers every move kind reaching unmakeMove.
+// A round trip alone would pass on a pair of no-ops, so the forward direction
+// is pinned above; this covers every move kind reaching unmakeMove.
 TEST(PositionTest, UnmakeMoveReversesEveryMoveKind) {
     const int pawn = E::index(Piece::Pawn), knight = E::index(Piece::Knight),
               rook = E::index(Piece::Rook), queen = E::index(Piece::Queen),
@@ -922,27 +921,35 @@ TEST(PositionTest, UnmakeMoveReversesEveryMoveKind) {
         "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
     const std::array cases{
-        Case{start.c_str(), E::move({.from = E::at(1, 6),
-                                     .to = E::at(3, 5),
-                                     .moving = knight})},
+        Case{start.c_str(),
+             E::move(
+                 {.from = E::at(1, 6), .to = E::at(3, 5), .moving = knight})},
         Case{start.c_str(), E::move({.from = E::at(2, 4),
                                      .to = E::at(4, 4),
                                      .moving = pawn,
                                      .doublePush = true})},
-        Case{"n3k3/8/8/8/8/8/8/R3K3 w - - 9 1",
-             E::move({.from = E::at(1, 0), .to = E::at(8, 0), .moving = rook,
-                      .victim = knight, .capturing = true})},
-        Case{"4k3/P7/8/8/8/8/8/4K3 w - - 0 1",
-             E::move({.from = E::at(7, 0), .to = E::at(8, 0), .moving = pawn,
-                      .ending = queen})},
-        Case{"1p2k3/P7/8/8/8/8/8/4K3 w - - 0 1",
-             E::move({.from = E::at(7, 0), .to = E::at(8, 1), .moving = pawn,
-                      .ending = queen, .victim = pawn, .capturing = true})},
-        Case{"4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1",
-             E::move({.from = E::at(5, 3), .to = E::at(6, 4), .moving = pawn,
-                      .victim = pawn, .capturing = true, .enPassant = true})},
+        Case{"n3k3/8/8/8/8/8/8/R3K3 w - - 9 1", E::move({.from = E::at(1, 0),
+                                                         .to = E::at(8, 0),
+                                                         .moving = rook,
+                                                         .victim = knight})},
+        Case{"4k3/P7/8/8/8/8/8/4K3 w - - 0 1", E::move({.from = E::at(7, 0),
+                                                        .to = E::at(8, 0),
+                                                        .moving = pawn,
+                                                        .ending = queen})},
+        Case{"1p2k3/P7/8/8/8/8/8/4K3 w - - 0 1", E::move({.from = E::at(7, 0),
+                                                          .to = E::at(8, 1),
+                                                          .moving = pawn,
+                                                          .ending = queen,
+                                                          .victim = pawn})},
+        Case{"4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1", E::move({.from = E::at(5, 3),
+                                                           .to = E::at(6, 4),
+                                                           .moving = pawn,
+                                                           .victim = pawn,
+                                                           .enPassant = true})},
         Case{"r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",
-             E::move({.from = E::at(1, 4), .to = E::at(1, 6), .moving = king,
+             E::move({.from = E::at(1, 4),
+                      .to = E::at(1, 6),
+                      .moving = king,
                       .castling = true})}};
 
     for (const Case &c : cases) {
@@ -990,7 +997,8 @@ TEST(PositionTest, UnmakeMoveRewindsASequence) {
 
 TEST(PositionTest, InsufficientCountsMinors) {
     constexpr Variant Chess = Variant::Chess;
-    EXPECT_TRUE(drawnWith<Chess>("4k3/8/8/8/8/8/8/4K3 w - - 0 1")) << "bare kings";
+    EXPECT_TRUE(drawnWith<Chess>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"))
+        << "bare kings";
     EXPECT_TRUE(drawnWith<Chess>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1")) << "KN v K";
     EXPECT_TRUE(drawnWith<Chess>("3bk3/8/8/8/8/8/8/4K3 w - - 0 1"))
         << "either side may hold it";
@@ -1006,15 +1014,18 @@ TEST(PositionTest, InsufficientCountsMinors) {
 // Shatranj bares the king, so a lone minor still wins there. Paradigm has
 // knights but no bishops, and its Dragon is no minor.
 TEST(PositionTest, InsufficientFollowsTheVariantsRules) {
-    EXPECT_TRUE(drawnWith<Variant::Chaturanga>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+    EXPECT_TRUE(
+        drawnWith<Variant::Chaturanga>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
     for (const char glyph : {'N', 'I', 'F'}) {
         const std::string fen =
             std::string("4k3/8/8/8/8/8/8/4K") + glyph + "2 w - - 0 1";
-        EXPECT_FALSE(drawnWith<Variant::Chaturanga>(fen)) << fen << " still wins";
+        EXPECT_FALSE(drawnWith<Variant::Chaturanga>(fen))
+            << fen << " still wins";
     }
 
     EXPECT_TRUE(drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1"));
-    EXPECT_FALSE(drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KD2 w - - 0 1"));
+    EXPECT_FALSE(
+        drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KD2 w - - 0 1"));
 }
 
 TEST(PositionTest, MoveUCIWritesSquaresPromotionsAndCastles) {
@@ -1085,4 +1096,72 @@ TEST(PositionTest, MoveUCIUsesKingTakesRookInFRC) {
                                  .moving = king,
                                  .castling = true})),
               "b1a1");
+}
+
+// No member owns memory, so copying a Position is a plain memcpy.
+TEST(PositionTest, IsTriviallyCopyable) {
+    static_assert(std::is_trivially_copyable_v<Position<Variant::Chess>>);
+    static_assert(std::is_trivially_copyable_v<Position<Variant::XXL>>);
+    SUCCEED();
+}
+
+// The hill is d4 e4 d5 e5, and only a king standing on it counts.
+TEST(PositionTest, OnHillCountsOnlyAKingOnTheCentre) {
+    Position<Variant::KingOfTheHill> p{};
+
+    p.readFen("4k3/8/8/8/4K3/8/8/8 b - - 0 1");
+    EXPECT_TRUE(p.onHill(White)) << "e4";
+    EXPECT_FALSE(p.onHill(Black));
+
+    p.readFen("8/8/8/3k4/8/4K3/8/8 w - - 0 1");
+    EXPECT_TRUE(p.onHill(Black)) << "d5";
+    EXPECT_FALSE(p.onHill(White)) << "e3 is just off it";
+
+    p.readFen("8/8/8/8/3Q4/8/8/k6K w - - 0 1");
+    EXPECT_FALSE(p.onHill(White)) << "a queen on the hill is not a king";
+}
+
+TEST(RulesetTest, PromotionsDropThePawnAndTheRoyal) {
+    using enum Piece;
+    static_assert(Ruleset<Variant::Chess>::promotions ==
+                  std::to_array({Knight, Bishop, Rook, Queen}));
+    static_assert(Ruleset<Variant::Antichess>::promotions ==
+                  std::to_array({Knight, King, Bishop, Rook, Queen}));
+    static_assert(Ruleset<Variant::RacingKings>::promotions.empty());
+    SUCCEED();
+}
+
+// A pocket holds only what can come back to hand, so no royal, and Seirawan
+// only its two gated pieces.
+TEST(RulesetTest, DropsListWhatAPocketCanHold) {
+    using enum Piece;
+    static_assert(Ruleset<Variant::Chess>::drops.empty());
+    static_assert(Ruleset<Variant::Crazyhouse>::drops ==
+                  std::to_array({Pawn, Knight, Bishop, Rook, Queen}));
+    static_assert(Ruleset<Variant::Tinyhouse>::drops ==
+                  std::to_array({Pawn, Ferz, Wazir}));
+    static_assert(Ruleset<Variant::Seirawan>::drops ==
+                  std::to_array({Archbishop, Chancellor}));
+    static_assert(Ruleset<Variant::Cloister>::drops == std::to_array({Wazir}));
+    SUCCEED();
+}
+
+TEST(RulesetTest, RacingKingsHillIsTheEighthRank) {
+    using B = Bits<Variant::RacingKings>;
+    static_assert(
+        Ruleset<Variant::RacingKings>::hill ==
+        B::fromAlgebraic({"a8", "b8", "c8", "d8", "e8", "f8", "g8", "h8"}));
+    static_assert(Ruleset<Variant::Chess>::hill.empty());
+    SUCCEED();
+}
+
+TEST(UtilTest, StaticForVisitsEachIndexInOrder) {
+    constexpr auto visited = [] {
+        std::array<std::size_t, 4> out{};
+        std::size_t n = 0;
+        Tilted::Util::staticFor<4>([&]<std::size_t I>() { out[n++] = I; });
+        return out;
+    }();
+    static_assert(visited == std::array<std::size_t, 4>{0, 1, 2, 3});
+    SUCCEED();
 }

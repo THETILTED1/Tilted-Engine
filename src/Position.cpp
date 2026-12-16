@@ -71,13 +71,16 @@ void Castles<V>::arrangeCastling(const std::array<Square, 2> &kings,
             }
         }
 
-    castleStrings[0] = "-";
-    for (std::size_t mask = 1; mask < castleStrings.size(); ++mask) {
-        castleStrings[mask].clear();
-        for (std::size_t slot = 0; slot < parts.size(); ++slot)
-            if (mask & (1u << slot))
-                castleStrings[mask] += parts[slot];
-    }
+    castleChars = parts;
+}
+
+template <Variant V>
+std::string Castles<V>::castleString(std::uint8_t mask) const {
+    std::string s;
+    for (std::size_t slot = 0; slot < castleChars.size(); ++slot)
+        if (mask & (1u << slot))
+            s += castleChars[slot];
+    return s.empty() ? "-" : s;
 }
 
 template <Variant V>
@@ -113,16 +116,12 @@ Bits<V> Position<V>::isAttacked(const Square &s, const Color &c) const {
     const Bits<V> occ = occupied(), army = sides[c];
     Bits<V> attackers{};
 
-    [&]<std::size_t... I>(std::index_sequence<I...>) {
-        (
-            [&] {
-                constexpr auto shape = Attacks::Shapes[I];
-                if constexpr (hasAny<V>(shape))
-                    attackers |= Attacks::PieceAttacks<shape[0]>(s, occ) &
-                                 anyOf(shape) & army;
-            }(),
-            ...);
-    }(std::make_index_sequence<Attacks::Shapes.size()>{});
+    Util::staticFor<Attacks::Shapes.size()>([&]<std::size_t I>() {
+        constexpr auto shape = Attacks::Shapes[I];
+        if constexpr (hasAny<V>(shape))
+            attackers |=
+                Attacks::PieceAttacks<shape[0]>(s, occ) & anyOf(shape) & army;
+    });
 
     if constexpr (hasAny<V>(Attacks::PawnLike))
         attackers |= Attacks::PawnAttacks<M, N>(static_cast<Color>(!c), s) &
@@ -145,6 +144,14 @@ Bits<V> Position<V>::isAttacked(const Square &s, const Color &c) const {
         }
 
     return attackers;
+}
+
+template <Variant V>
+    requires(Ruleset<V>::Supported)
+bool Position<V>::onHill(const Color &c) const
+    requires(!Ruleset<V>::hill.empty())
+{
+    return !(those(c, Ruleset<V>::Royal) & Ruleset<V>::hill).empty();
 }
 
 template <Variant V>
@@ -190,7 +197,6 @@ void Position<V>::empty() {
     pockets = {};
     bricks = {};
     points = {};
-    hill = {};
     if constexpr (Ruleset<V>::EnPassant)
         enPassant.fill(Bits<V>::noSquare());
 
@@ -207,7 +213,7 @@ void Position<V>::empty() {
 template <Variant V>
     requires(Ruleset<V>::Supported)
 void Position<V>::setStartPos() {
-    std::string fen(Ruleset<V>::StartFen);
+    std::string_view fen = Ruleset<V>::StartFen;
 
     // Shredder names the rooks by file, and on the standard rank the outermost
     // pair is the corner pair, so KQkq spells HAha.
@@ -220,10 +226,10 @@ void Position<V>::setStartPos() {
 
 template <Variant V>
     requires(Ruleset<V>::Supported)
-void Position<V>::readFen(std::string fen) {
+void Position<V>::readFen(std::string_view fen) {
     empty();
 
-    std::istringstream segments(fen);
+    std::istringstream segments{std::string(fen)};
     std::string field;
     segments >> field;
 
@@ -310,13 +316,8 @@ void Position<V>::readFen(std::string fen) {
     }
 
     segments >> field;
-    if constexpr (Ruleset<V>::EnPassant) {
-        enPassant[0] = Bits<V>::noSquare();
-        if (field != "-") {
-            const Square rank = Bits<V>::ranks() - std::stoul(field.substr(1));
-            enPassant[0] = rank * Bits<V>::innerCols() + (field[0] - 'a');
-        }
-    }
+    if constexpr (Ruleset<V>::EnPassant)
+        enPassant[0] = Bits<V>::algebraicToSquare(field);
 
     // Short FENs stop here; empty() already zeroed the clock.
     if (segments >> field)
@@ -363,7 +364,7 @@ std::string Position<V>::makeFen() const {
     fen += toMove ? " w " : " b ";
 
     if constexpr (Ruleset<V>::Castling)
-        fen += castles.castleStrings[castles.castleRights[clock]];
+        fen += castles.castleString(castles.castleRights[clock]);
     else
         fen += '-';
 
@@ -372,7 +373,7 @@ std::string Position<V>::makeFen() const {
     if constexpr (Ruleset<V>::EnPassant)
         fen += enPassant[clock] == Bits<V>::noSquare()
                    ? std::string("-")
-                   : Move<V>::algebraic(enPassant[clock]);
+                   : Bits<V>::squareToAlgebraic(enPassant[clock]);
     else
         fen += '-';
 
@@ -395,7 +396,8 @@ std::string Position<V>::moveUCI(const Move<V> &m) const {
                      : castles.queenRookFrom[side];
         }
 
-    std::string uci = Move<V>::algebraic(m.from()) + Move<V>::algebraic(to);
+    std::string uci =
+        Bits<V>::squareToAlgebraic(m.from()) + Bits<V>::squareToAlgebraic(to);
 
     if (m.ending() != m.moving())
         uci += static_cast<char>(PieceChars[static_cast<std::size_t>(
@@ -423,13 +425,13 @@ void Position<V>::print() {
 
     if constexpr (Ruleset<V>::Castling)
         std::cout << "castling   "
-                  << castles.castleStrings[castles.castleRights[clock]] << '\n';
+                  << castles.castleString(castles.castleRights[clock]) << '\n';
 
     if constexpr (Ruleset<V>::EnPassant)
         std::cout << "enPassant  "
                   << (enPassant[clock] == Bits<V>::noSquare()
                           ? std::string("-")
-                          : Move<V>::algebraic(enPassant[clock]))
+                          : Bits<V>::squareToAlgebraic(enPassant[clock]))
                   << '\n';
 
     std::cout << "zobrist    " << std::hex << thisHash() << std::dec << '\n';
@@ -504,8 +506,6 @@ void Position<V>::makeMove(const Move<V> &m) {
     plays[clock] = m;
     hashes[clock] = hashes[clock - 1] ^ Zobrist::turn();
 
-    // Ask capturing(), never victim(): these type indices are dense, so 0 is a
-    // real piece (the pawn, mostly) and cannot double as "captured nothing".
     if (m.capturing()) {
         // An en-passant victim stands beside the pawn, not under it.
         Square step = 0;
@@ -663,6 +663,7 @@ void Position<V>::unpassMove() {
 // these symbols emitted.
 template struct Castles<Variant::Chess>;
 template struct Castles<Variant::Horde>;
+template struct Castles<Variant::KingOfTheHill>;
 template struct Castles<Variant::Paradigm>;
 template struct Castles<Variant::XXL>;
 template struct Castles<Variant::Gothic>;
@@ -670,6 +671,7 @@ template struct Castles<Variant::Gothic>;
 template class Position<Variant::Chess>;
 template class Position<Variant::Antichess>;
 template class Position<Variant::Horde>;
+template class Position<Variant::KingOfTheHill>;
 template class Position<Variant::Chaturanga>;
 template class Position<Variant::Paradigm>;
 template class Position<Variant::XXL>;

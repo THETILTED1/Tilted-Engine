@@ -1,5 +1,6 @@
-# CMake/Ninja build trees (build/ = clang, build-gcc/ = gcc)
+# CMake/Ninja build trees (build/ = clang, build-release/, build-gcc/ = gcc)
 build/
+build-release/
 build-gcc/
 
 # Per-developer CMake preset overrides (CMakePresets.json itself is committed)

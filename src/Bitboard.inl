@@ -55,6 +55,25 @@ constexpr Bitboard<M, N> Bitboard<M, N>::rankMask(Square s) {
     return masks[s / innerCols()];
 }
 
+template <std::size_t M, std::size_t N>
+    requires(N <= 64)
+constexpr std::uint64_t Bitboard<M, N>::rankBits(Square s) const {
+    static_assert(bits % innerCols() == 0, "a rank must sit inside one word");
+    const Square first = s - s % innerCols();
+    return (std::uint64_t(data[first / bits]) >> (first % bits)) & fullRank;
+}
+
+template <std::size_t M, std::size_t N>
+    requires(N <= 64)
+constexpr Bitboard<M, N> Bitboard<M, N>::fromRankBits(Square s,
+                                                      std::uint64_t line) {
+    const Square first = s - s % innerCols();
+    Bitboard result;
+    result.data[first / bits] =
+        Word<M * N>((line & fullRank) << (first % bits));
+    return result;
+}
+
 // Diagonal (a1-h8 "/", along northEast/southWest): squares share r + f.
 // Antidiagonal (a8-h1 "\", along northWest/southEast): squares share r - f.
 template <std::size_t M, std::size_t N>
@@ -146,6 +165,47 @@ constexpr Square Bitboard<M, N>::bitToSquare(Square b) {
         return t;
     }();
     return table[b];
+}
+
+template <std::size_t M, std::size_t N>
+    requires(N <= 64)
+constexpr std::string Bitboard<M, N>::squareToAlgebraic(Square s) {
+    const std::size_t rank = M - s / innerCols();
+    std::string out(1, static_cast<char>('a' + s % innerCols()));
+    if (rank >= 10)
+        out += static_cast<char>('0' + rank / 10);
+    out += static_cast<char>('0' + rank % 10);
+    return out;
+}
+
+// noSquare() for anything that names no square on this board, "-" included.
+template <std::size_t M, std::size_t N>
+    requires(N <= 64)
+constexpr Square Bitboard<M, N>::algebraicToSquare(std::string_view name) {
+    if (name.size() < 2 ||
+        name.find_first_not_of("0123456789", 1) != std::string_view::npos)
+        return noSquare();
+    const auto file = static_cast<std::size_t>(name[0] - 'a');
+    std::size_t rank = 0;
+    for (const char c : name.substr(1))
+        rank = 10 * rank + static_cast<std::size_t>(c - '0');
+    if (file >= N || rank < 1 || rank > M)
+        return noSquare();
+    return (M - rank) * innerCols() + file;
+}
+
+template <std::size_t M, std::size_t N>
+    requires(N <= 64)
+consteval Bitboard<M, N>
+Bitboard<M, N>::fromAlgebraic(std::initializer_list<std::string_view> names) {
+    Bitboard result;
+    for (const std::string_view name : names) {
+        const Square s = algebraicToSquare(name);
+        if (s == noSquare())
+            throw "names no square on this board";
+        result |= squareToBitboard(s);
+    }
+    return result;
 }
 
 template <std::size_t M, std::size_t N>

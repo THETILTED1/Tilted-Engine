@@ -1,7 +1,7 @@
 export module Bitboard;
 
 import std;
-export import Variants;
+export import Consts;
 
 namespace Tilted {
 
@@ -24,16 +24,22 @@ class Bitboard {
     static constexpr Square flipRank(Square s);
     static constexpr Bitboard fileMask(Square s);
     static constexpr Bitboard rankMask(Square s);
+    static constexpr Bitboard fromRankBits(Square s, std::uint64_t line);
     static constexpr Bitboard diagonalMask(Square s);
     static constexpr Bitboard antiDiagonalMask(Square s);
     static constexpr Bitboard between(Square a, Square b);
     static constexpr Square squareToBit(Square s);
     static constexpr Square bitToSquare(Square b);
+    static constexpr std::string squareToAlgebraic(Square s);
+    static constexpr Square algebraicToSquare(std::string_view name);
+    static consteval Bitboard
+    fromAlgebraic(std::initializer_list<std::string_view> names);
 
     constexpr bool operator==(const Bitboard &other) const;
     constexpr bool empty() const;
     constexpr bool test(Square s) const;
     constexpr void toggle(Square s);
+    constexpr std::uint64_t rankBits(Square s) const;
 
     constexpr Square popLeastSquare();
     constexpr Square leastSquare() const;
@@ -77,14 +83,12 @@ class Bitboard {
   private:
     static constexpr std::size_t bits = 8 * sizeof(Word<M * N>);
     static constexpr std::size_t wordCount = (noSquare() + bits - 1) / bits;
+    static constexpr std::uint64_t fullRank = ~std::uint64_t(0) >> (64 - N);
 
     static constexpr Bitboard boardMask();
 
     std::array<Word<M * N>, wordCount> data{};
 };
-
-export template <Variant V>
-using Bits = Bitboard<Ruleset<V>::dims.ranks, Ruleset<V>::dims.cols>;
 
 export template <std::size_t M, std::size_t N>
     requires(N <= 64)

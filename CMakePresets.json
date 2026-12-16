@@ -15,6 +15,15 @@
       }
     },
     {
+      "name": "release",
+      "displayName": "clang + libc++ + Ninja, optimized (for speed measurements)",
+      "inherits": "clang",
+      "binaryDir": "${sourceDir}/build-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
       "name": "gcc",
       "displayName": "gcc + libstdc++ + Ninja (portability check; needs gcc>=15 for import std)",
       "generator": "Ninja",
@@ -27,6 +36,7 @@
   ],
   "buildPresets": [
     { "name": "clang", "configurePreset": "clang" },
+    { "name": "release", "configurePreset": "release" },
     { "name": "gcc", "configurePreset": "gcc" }
   ]
 }

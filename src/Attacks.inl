@@ -117,19 +117,15 @@ constexpr Bitboard<M, N> BishopAttacks(Square s, const Bitboard<M, N> &occ) {
            lineAttacks(slider, occ, Bitboard<M, N>::antiDiagonalMask(s));
 }
 
-// Rook rank slide from the wide-integer ops alone
+// rankMirror can't reverse a rank, so the rank slides as one integer.
 template <std::size_t M, std::size_t N>
 constexpr Bitboard<M, N> rankAttacks(Square s, const Bitboard<M, N> &occ) {
-    const Bitboard<M, N> rank = Bitboard<M, N>::rankMask(s);
-    const Bitboard<M, N> r = Bitboard<M, N>::squareToBitboard(s);
-    const Bitboard<M, N> one = Bitboard<M, N>::squareToBitboard(0);
-    const Bitboard<M, N> o = occ & rank;
-    const Bitboard<M, N> east = ((o - (r << 1)) ^ o) & rank;
-    const Bitboard<M, N> fileZero = Bitboard<M, N>::fileMask(0) & rank;
-    const Bitboard<M, N> below = (o & (r - one)) | fileZero;
-    const Bitboard<M, N> west =
-        r - Bitboard<M, N>::squareToBitboard(below.mostSquare());
-    return east | west;
+    const std::uint64_t o = occ.rankBits(s);
+    const std::uint64_t b = std::uint64_t(1)
+                            << (s % Bitboard<M, N>::innerCols());
+    const std::uint64_t east = o ^ (o - 2 * b);
+    const std::uint64_t west = b - std::bit_floor((o & (b - 1)) | 1);
+    return Bitboard<M, N>::fromRankBits(s, east | west);
 }
 
 template <std::size_t M, std::size_t N>

@@ -38,4 +38,12 @@ export template <typename T> struct Empty {};
 export template <bool On, typename T>
 using Conditional = std::conditional_t<On, T, Empty<T>>;
 
+// Runs f.operator()<I>() for I = 0..N-1 in order: a loop whose index can be a
+// template argument.
+export template <std::size_t N, typename F> constexpr void staticFor(F &&f) {
+    [&]<std::size_t... I>(std::index_sequence<I...>) {
+        (f.template operator()<I>(), ...);
+    }(std::make_index_sequence<N>{});
+}
+
 } // namespace Tilted::Util

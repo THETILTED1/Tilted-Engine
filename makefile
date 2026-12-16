@@ -4,7 +4,8 @@
 CMAKE  ?= cmake
 CTEST  ?= ctest
 PRESET ?= clang
-BUILD  := build
+# Matches each preset's binaryDir: build/ for clang, build-<preset>/ otherwise.
+BUILD  := $(if $(filter clang,$(PRESET)),build,build-$(PRESET))
 
 CLANG_FORMAT ?= clang-format
 FORMAT_STYLE := {BasedOnStyle: LLVM, IndentWidth: 4}

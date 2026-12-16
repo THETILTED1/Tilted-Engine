@@ -1,7 +1,7 @@
 export module Attacks;
 
 import std;
-export import Bitboard;
+export import Variants;
 
 export namespace Tilted::Attacks {
 
