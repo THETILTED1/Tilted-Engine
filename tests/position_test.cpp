@@ -21,10 +21,10 @@ using Tilted::Black;
 using Tilted::Castles;
 using Tilted::Color;
 using Tilted::Hash;
+using Tilted::indexOf;
 using Tilted::MAX_HISTORY_LEN;
 using Tilted::Move;
 using Tilted::Piece;
-using Tilted::PieceIndex;
 using Tilted::Position;
 using Tilted::Ruleset;
 using Tilted::Square;
@@ -38,10 +38,10 @@ template <Variant V> struct Dests {
 };
 
 template <Variant V> Dests<V> destsOf(Color c) {
-    return {Bits<V>::squareToAlgebraic(Castles<V>::kingKingTo[c]),
-            Bits<V>::squareToAlgebraic(Castles<V>::kingRookTo[c]),
-            Bits<V>::squareToAlgebraic(Castles<V>::kingQueenTo[c]),
-            Bits<V>::squareToAlgebraic(Castles<V>::queenRookTo[c])};
+    return {Bits<V>::squareToAlgebraic(Castles<V>::kingSide[c].kingTo),
+            Bits<V>::squareToAlgebraic(Castles<V>::kingSide[c].rookTo),
+            Bits<V>::squareToAlgebraic(Castles<V>::queenSide[c].kingTo),
+            Bits<V>::squareToAlgebraic(Castles<V>::queenSide[c].rookTo)};
 }
 
 // Castling destinations for a variant, given the back rank each color castles
@@ -93,22 +93,37 @@ TEST(CastlesTest, XXL) {
                               {"m14", "l14", "c14", "d14"});
 }
 
+// Given by the rules, not worked out: the kings castle on ranks 4 and 11 with
+// the rooks nearest them, and Black's k goes toward the a-file.
+TEST(CastlesTest, BehindTheMirror) {
+    using V = Variant;
+    expectDests<V::BehindTheMirror>({"m4", "l4", "j4", "k4"},
+                                    {"b11", "c11", "e11", "d11"});
+
+    using C = Castles<V::BehindTheMirror>;
+    using B = Bits<V::BehindTheMirror>;
+    EXPECT_EQ(B::squareToAlgebraic(C::kingSide[White].rookHome), "n4");
+    EXPECT_EQ(B::squareToAlgebraic(C::queenSide[White].rookHome), "i4");
+    EXPECT_EQ(B::squareToAlgebraic(C::kingSide[Black].rookHome), "a11");
+    EXPECT_EQ(B::squareToAlgebraic(C::queenSide[Black].rookHome), "f11");
+}
+
 // Structural invariants that must hold whatever the board width.
 template <Variant V> void expectWellFormed() {
     using C = Castles<V>;
 
     for (Color c : {Black, White}) {
         // A king and its rook cannot share a destination.
-        EXPECT_NE(C::kingKingTo[c], C::kingRookTo[c]);
-        EXPECT_NE(C::kingQueenTo[c], C::queenRookTo[c]);
+        EXPECT_NE(C::kingSide[c].kingTo, C::kingSide[c].rookTo);
+        EXPECT_NE(C::queenSide[c].kingTo, C::queenSide[c].rookTo);
         // The two sides must not collide either.
-        EXPECT_NE(C::kingKingTo[c], C::kingQueenTo[c]);
-        EXPECT_NE(C::kingRookTo[c], C::queenRookTo[c]);
+        EXPECT_NE(C::kingSide[c].kingTo, C::queenSide[c].kingTo);
+        EXPECT_NE(C::kingSide[c].rookTo, C::queenSide[c].rookTo);
 
         // Every destination sits on that color's back rank, inside the board.
         const std::size_t rank = c == White ? Tilted::Bits<V>::ranks() - 1 : 0;
-        for (Square s : {C::kingKingTo[c], C::kingRookTo[c], C::kingQueenTo[c],
-                         C::queenRookTo[c]}) {
+        for (Square s : {C::kingSide[c].kingTo, C::kingSide[c].rookTo,
+                         C::queenSide[c].kingTo, C::queenSide[c].rookTo}) {
             EXPECT_EQ(s / Bits<V>::innerCols(), rank);
             EXPECT_LT(s % Bits<V>::innerCols(), Bits<V>::cols());
         }
@@ -116,8 +131,8 @@ template <Variant V> void expectWellFormed() {
 
     // Rooks land on the inner side of their king, so the king is always
     // outside.
-    EXPECT_GT(C::kingKingTo[White], C::kingRookTo[White]);
-    EXPECT_LT(C::kingQueenTo[White], C::queenRookTo[White]);
+    EXPECT_GT(C::kingSide[White].kingTo, C::kingSide[White].rookTo);
+    EXPECT_LT(C::queenSide[White].kingTo, C::queenSide[White].rookTo);
 }
 
 TEST(CastlesTest, WellFormed) {
@@ -142,8 +157,10 @@ TEST(CastlesTest, RightsMasks) {
 
     // Cross-check against castleString: every index within a color's mask must
     // name only that color's letters, upper case for White and lower for Black.
+    Position<Variant::Chess> p{};
+    p.setStartPos();
     for (std::size_t i = 0; i < 16; ++i) {
-        const std::string s = c.castleString(static_cast<std::uint8_t>(i));
+        const std::string s = p.castleString(static_cast<std::uint8_t>(i));
         for (char ch : s) {
             if (ch == '-')
                 continue;
@@ -175,8 +192,8 @@ TEST(CastlesTest, RightsChangeSpansBoard) {
 // failure.
 TEST(PositionTest, PieceAtReportsTheDenseTypeIndex) {
     Position<Variant::Chess> p{};
-    constexpr int PAWN = PieceIndex<Variant::Chess>(Piece::Pawn);
-    constexpr int KING = PieceIndex<Variant::Chess>(Piece::King);
+    constexpr int PAWN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
+    constexpr int KING = indexOf(Ruleset<Variant::Chess>::pieces, Piece::King);
 
     EXPECT_EQ(p.pieceAt(48), -1) << "empty board reports no piece";
 
@@ -216,7 +233,7 @@ TEST(PositionTest, EverySupportedVariantInstantiatesAndLinks) {
 // unions the two sides.
 TEST(PositionTest, BoardAccessorsPartitionByColor) {
     Position<Variant::Chess> p{};
-    constexpr int PAWN = PieceIndex<Variant::Chess>(Piece::Pawn);
+    constexpr int PAWN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
 
     for (Square s : {48, 49}) {
         p.pieces[PAWN].toggle(s);
@@ -262,7 +279,8 @@ TEST(PositionTest, OnlyPawnsCountsPawnsAndRoyals) {
 // Antichess has kings but Royal is -1, so a king is ordinary material there.
 TEST(PositionTest, OnlyPawnsIgnoresNonRoyalKings) {
     static_assert(Ruleset<Variant::Antichess>::Royal < 0);
-    static_assert(PieceIndex<Variant::Antichess>(Piece::King) >= 0);
+    static_assert(indexOf(Ruleset<Variant::Antichess>::pieces, Piece::King) >=
+                  0);
 
     constexpr Variant Anti = Variant::Antichess;
     EXPECT_TRUE(onlyPawnsIn<Anti>("8/8/8/8/8/8/P7/8 w - - 0 1"));
@@ -294,7 +312,7 @@ TEST(PositionTest, OnlyPawnsHandlesKinglessSide) {
 template <Variant V> void dirty(Position<V> &p) {
     p.toMove = White;
     p.clock = 7;
-    for (std::size_t t = 0; t < Ruleset<V>::types; ++t)
+    for (std::size_t t = 0; t < Ruleset<V>::Types; ++t)
         p.pieces[t].toggle(t);
     p.sides[Black].toggle(0);
     p.sides[White].toggle(1);
@@ -409,7 +427,9 @@ template <Variant V> struct Enc {
         return (Bits<V>::ranks() - rank) * Bits<V>::innerCols() + file;
     }
 
-    static constexpr int index(Piece p) { return PieceIndex<V>(p); }
+    static constexpr int index(Piece p) {
+        return indexOf(Ruleset<V>::pieces, p);
+    }
 };
 
 using E = Enc<Variant::Chess>;
@@ -518,9 +538,8 @@ TEST(PositionTest, ReadFenParsesTheBoardAndTheCounters) {
 }
 
 // Shredder spells the rooks' files, so a shuffled rank needs no corner guess.
-TEST(PositionTest, ReadFenReadsShredderCastlingWhenFRC) {
+TEST(PositionTest, ReadFenReadsShredderCastling) {
     Position<Variant::Chess> p{};
-    p.castles.isFRC = true;
     p.readFen("bqnrkrnb/pppppppp/8/8/8/8/PPPPPPPP/BQNRKRNB w DFdf - 0 1");
 
     EXPECT_EQ(p.castles.castleRights[0], 0b1111);
@@ -539,6 +558,13 @@ TEST(PositionTest, ReadFenReadsShredderCastlingWhenFRC) {
     EXPECT_EQ(p.castles.kingSafeMask[White], sq(1, 4) | sq(1, 5) | sq(1, 6));
     EXPECT_EQ(p.castles.queenSafeMask[White], sq(1, 2) | sq(1, 3) | sq(1, 4));
     expectConsistent(p);
+
+    Position<Variant::Chess> x{};
+    x.readFen("bqnrkrnb/pppppppp/8/8/8/8/PPPPPPPP/BQNRKRNB w KQkq - 0 1");
+    EXPECT_EQ(x.castles.kingRookFrom, p.castles.kingRookFrom)
+        << "X-FEN's K is the outermost rook, not the corner";
+    EXPECT_EQ(x.castles.queenRookFrom, p.castles.queenRookFrom);
+    EXPECT_EQ(x.thisHash(), p.thisHash());
 }
 
 // Ten files on a sixteen-wide row: an empty rank is "10", padding never shows.
@@ -562,12 +588,12 @@ TEST(PositionTest, MakeFenRoundTripsWithReadFen) {
     Position<Variant::Chess> p{};
     p.setStartPos();
     EXPECT_EQ(p.makeFen(),
-              "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1023");
+              "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
 
     for (const std::string &fen :
-         {"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1023",
-          "4k3/8/8/8/4pP2/8/8/4K3 b Kq f3 7 1023",
-          "8/8/8/8/8/8/8/8 w - - 0 1023"}) {
+         {"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+          "4k3/8/8/8/4pP2/8/8/4K3 b Kq f3 7 40",
+          "8/8/8/8/8/8/8/8 w - - 0 75"}) {
         SCOPED_TRACE(fen);
         p.readFen(fen);
         EXPECT_EQ(p.makeFen(), fen);
@@ -577,29 +603,30 @@ TEST(PositionTest, MakeFenRoundTripsWithReadFen) {
     Position<Variant::Gothic> g{};
     g.setStartPos();
     EXPECT_EQ(g.makeFen(), "rnbqekhbnr/pppppppppp/10/10/10/10/PPPPPPPPPP/"
-                           "RNBQEKHBNR w KQkq - 0 1023");
+                           "RNBQEKHBNR w KQkq - 0 1");
 
     // Chaturanga has neither castling nor en passant, so both fields are '-'.
     Position<Variant::Chaturanga> c{};
     c.setStartPos();
     EXPECT_EQ(c.makeFen(),
-              "rnikfinr/pppppppp/8/8/8/8/PPPPPPPP/RNIKFINR w - - 0 1023");
+              "rnikfinr/pppppppp/8/8/8/8/PPPPPPPP/RNIKFINR w - - 0 1");
 }
 
-// Shredder writes the rooks' files, kingside first, as readFen reads them back.
-TEST(PositionTest, MakeFenWritesShredderCastlingWhenFRC) {
+TEST(PositionTest, MakeFenWritesXFenCastling) {
     Position<Variant::Chess> p{};
-    p.castles.isFRC = true;
-
-    const std::string fen =
-        "bqnrkrnb/pppppppp/8/8/8/8/PPPPPPPP/BQNRKRNB w FDfd - 0 1023";
-    p.readFen(fen);
-    EXPECT_EQ(p.makeFen(), fen);
-
-    p.setStartPos();
+    p.readFen("bqnrkrnb/pppppppp/8/8/8/8/PPPPPPPP/BQNRKRNB w DFdf - 0 1");
     EXPECT_EQ(p.makeFen(),
-              "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1023")
-        << "the standard rank, spelled the Shredder way";
+              "bqnrkrnb/pppppppp/8/8/8/8/PPPPPPPP/BQNRKRNB w KQkq - 0 1")
+        << "each rook is the outermost on its side";
+
+    // K would name h1, so the f1 rook is spelled by its file.
+    for (const std::string &fen : {"4k3/8/8/8/8/8/8/R3KR1R w FQ - 0 1",
+                                   "r1r1k3/8/8/8/8/8/8/4K3 b c - 0 1"}) {
+        SCOPED_TRACE(fen);
+        p.readFen(fen);
+        EXPECT_EQ(p.makeFen(), fen);
+    }
+    EXPECT_EQ(p.castles.queenRookFrom[Black], E::at(8, 2)) << "c8";
 }
 
 // Forgetting must land exactly where reading the same position would.
@@ -624,7 +651,30 @@ TEST(PositionTest, ForgetLeavesWhatReadFenWould) {
     EXPECT_EQ(played.thisPassant(), loaded.thisPassant());
     EXPECT_EQ(played.castles.castleRights[0], loaded.castles.castleRights[0]);
     EXPECT_EQ(played.lastPlayed().data, loaded.lastPlayed().data);
+    EXPECT_EQ(played.firstPly, loaded.firstPly);
     EXPECT_EQ(played.repetitions(), 1) << "the discarded plies cannot repeat";
+}
+
+TEST(PositionTest, FullMoveCountsBlackMoves) {
+    Position<Variant::Chess> p{};
+    p.setStartPos();
+    EXPECT_EQ(p.fullMove(), 1);
+    p.passMove();
+    EXPECT_EQ(p.fullMove(), 1) << "White's move leaves the number";
+    p.passMove();
+    EXPECT_EQ(p.fullMove(), 2);
+    p.unpassMove();
+    EXPECT_EQ(p.fullMove(), 1);
+
+    p.readFen("4k3/8/8/8/8/8/8/4K3 b - - 0 12");
+    EXPECT_EQ(p.fullMove(), 12);
+    p.passMove();
+    EXPECT_EQ(p.fullMove(), 13);
+    p.forget();
+    EXPECT_EQ(p.makeFen(), "4k3/8/8/8/8/8/8/4K3 w - - 1 13");
+
+    p.readFen("4k3/8/8/8/8/8/8/4K3 b - -");
+    EXPECT_EQ(p.fullMove(), 1) << "a FEN without counters starts the game";
 }
 
 TEST(PositionTest, MoveEncoderMatchesMoveItself) {
@@ -1056,12 +1106,10 @@ TEST(PositionTest, MoveUCIWritesSquaresPromotionsAndCastles) {
               "e8c8");
 }
 
-// 960 GUIs want king-takes-rook, and a PV holds moves for both sides, so the
-// formatter can consult neither the notation default nor toMove.
-TEST(PositionTest, MoveUCIUsesKingTakesRookInFRC) {
+// A PV holds moves for both sides, so the formatter can't consult toMove.
+TEST(PositionTest, MoveUCIUsesKingTakesRookForChess960) {
     Position<Variant::Chess> p{};
     p.setStartPos();
-    p.castles.isFRC = true;
     const int king = E::index(Piece::King);
     const auto castle = [&](std::size_t rank, std::size_t file) {
         return E::move({.from = E::at(rank, 4),
@@ -1070,16 +1118,16 @@ TEST(PositionTest, MoveUCIUsesKingTakesRookInFRC) {
                         .castling = true});
     };
 
-    EXPECT_EQ(p.moveUCI(castle(1, 6)), "e1h1");
-    EXPECT_EQ(p.moveUCI(castle(1, 2)), "e1a1");
-    EXPECT_EQ(p.moveUCI(castle(8, 6)), "e8h8");
-    EXPECT_EQ(p.moveUCI(castle(8, 2)), "e8a8");
+    EXPECT_EQ(p.moveUCI(castle(1, 6), true), "e1h1");
+    EXPECT_EQ(p.moveUCI(castle(1, 2), true), "e1a1");
+    EXPECT_EQ(p.moveUCI(castle(8, 6), true), "e8h8");
+    EXPECT_EQ(p.moveUCI(castle(8, 2), true), "e8a8");
 
     p.makeMove(E::move({.from = E::at(1, 6),
                         .to = E::at(3, 5),
                         .moving = E::index(Piece::Knight)}));
     EXPECT_EQ(p.toMove, Black);
-    EXPECT_EQ(p.moveUCI(castle(8, 6)), "e8h8") << "unchanged a ply later";
+    EXPECT_EQ(p.moveUCI(castle(8, 6), true), "e8h8") << "unchanged a ply later";
 
     // A king on the b-file is why the plain form is ambiguous: b1c1 would read
     // as an ordinary step.
@@ -1089,12 +1137,14 @@ TEST(PositionTest, MoveUCIUsesKingTakesRookInFRC) {
     EXPECT_EQ(p.moveUCI(E::move({.from = E::at(1, 1),
                                  .to = E::at(1, 6),
                                  .moving = king,
-                                 .castling = true})),
+                                 .castling = true}),
+                        true),
               "b1h1");
     EXPECT_EQ(p.moveUCI(E::move({.from = E::at(1, 1),
                                  .to = E::at(1, 2),
                                  .moving = king,
-                                 .castling = true})),
+                                 .castling = true}),
+                        true),
               "b1a1");
 }
 
@@ -1123,11 +1173,22 @@ TEST(PositionTest, OnHillCountsOnlyAKingOnTheCentre) {
 
 TEST(RulesetTest, PromotionsDropThePawnAndTheRoyal) {
     using enum Piece;
-    static_assert(Ruleset<Variant::Chess>::promotions ==
+    static_assert(Ruleset<Variant::Chess>::Promotions ==
                   std::to_array({Knight, Bishop, Rook, Queen}));
-    static_assert(Ruleset<Variant::Antichess>::promotions ==
+    static_assert(Ruleset<Variant::Antichess>::Promotions ==
                   std::to_array({Knight, King, Bishop, Rook, Queen}));
-    static_assert(Ruleset<Variant::RacingKings>::promotions.empty());
+    static_assert(Ruleset<Variant::RacingKings>::Promotions.empty());
+    static_assert(Ruleset<Variant::Cloister>::Promotions.empty());
+    SUCCEED();
+}
+
+// The royal is the first slot of its piece; a variant without one gets -1.
+TEST(RulesetTest, RoyalIsTheFirstSlotOfItsPiece) {
+    static_assert(Ruleset<Variant::Chess>::Royal == 2);
+    static_assert(Ruleset<Variant::BehindTheMirror>::Royal == 2);
+    static_assert(Ruleset<Variant::Jungle>::Royal == 3);
+    static_assert(Ruleset<Variant::Antichess>::Royal == -1);
+    static_assert(Ruleset<Variant::Cloister>::Royal == -1);
     SUCCEED();
 }
 
@@ -1135,23 +1196,83 @@ TEST(RulesetTest, PromotionsDropThePawnAndTheRoyal) {
 // only its two gated pieces.
 TEST(RulesetTest, DropsListWhatAPocketCanHold) {
     using enum Piece;
-    static_assert(Ruleset<Variant::Chess>::drops.empty());
-    static_assert(Ruleset<Variant::Crazyhouse>::drops ==
+    static_assert(Ruleset<Variant::Chess>::Drops.empty());
+    static_assert(Ruleset<Variant::Crazyhouse>::Drops ==
                   std::to_array({Pawn, Knight, Bishop, Rook, Queen}));
-    static_assert(Ruleset<Variant::Tinyhouse>::drops ==
+    static_assert(Ruleset<Variant::Tinyhouse>::Drops ==
                   std::to_array({Pawn, Ferz, Wazir}));
-    static_assert(Ruleset<Variant::Seirawan>::drops ==
+    static_assert(Ruleset<Variant::Seirawan>::Drops ==
                   std::to_array({Archbishop, Chancellor}));
-    static_assert(Ruleset<Variant::Cloister>::drops == std::to_array({Wazir}));
+    static_assert(Ruleset<Variant::Cloister>::Drops == std::to_array({Wazir}));
     SUCCEED();
 }
 
 TEST(RulesetTest, RacingKingsHillIsTheEighthRank) {
     using B = Bits<Variant::RacingKings>;
     static_assert(
-        Ruleset<Variant::RacingKings>::hill ==
+        Ruleset<Variant::RacingKings>::Hill ==
         B::fromAlgebraic({"a8", "b8", "c8", "d8", "e8", "f8", "g8", "h8"}));
-    static_assert(Ruleset<Variant::Chess>::hill.empty());
+    static_assert(Ruleset<Variant::Chess>::Hill.empty());
+    SUCCEED();
+}
+
+// Each side counts its jump ranks from its own end, and en passant is on
+// wherever a pawn can jump.
+TEST(RulesetTest, DoublePushMasksAndEnPassant) {
+    using C = Bits<Variant::Chess>;
+    static_assert(Ruleset<Variant::Chess>::DoublePushFrom[White] ==
+                  C::rankMask(C::algebraicToSquare("a2")));
+    static_assert(Ruleset<Variant::Chess>::DoublePushFrom[Black] ==
+                  C::rankMask(C::algebraicToSquare("a7")));
+
+    using H = Bits<Variant::Horde>;
+    static_assert(Ruleset<Variant::Horde>::DoublePushFrom[White] ==
+                  (H::rankMask(H::algebraicToSquare("a1")) |
+                   H::rankMask(H::algebraicToSquare("a2"))));
+
+    using M = Bits<Variant::BehindTheMirror>;
+    static_assert(Ruleset<Variant::BehindTheMirror>::DoublePushFrom[White] ==
+                  M::rankMask(M::algebraicToSquare("a5")));
+    static_assert(Ruleset<Variant::BehindTheMirror>::DoublePushFrom[Black] ==
+                  M::rankMask(M::algebraicToSquare("a10")));
+
+    static_assert(Ruleset<Variant::Chess>::EnPassant &&
+                  Ruleset<Variant::XXL>::EnPassant);
+    static_assert(!Ruleset<Variant::RacingKings>::EnPassant &&
+                  !Ruleset<Variant::Chaturanga>::EnPassant &&
+                  !Ruleset<Variant::Cloister>::EnPassant);
+    SUCCEED();
+}
+
+// Every value the three points games' codes state: Petrified's `5b`, Mini
+// Forest's `3c 1f 3g 1i 1s 5b`, Amazon Jungle's `12a 3c 7e 7h 3g 5v`.
+TEST(ConstsTest, PieceValuesMatchTheSiteCodes) {
+    using enum Piece;
+    constexpr auto value = [](Piece p) {
+        return Tilted::PieceValues[static_cast<std::size_t>(p)];
+    };
+    static_assert(value(Bishop) == 5 && value(Camel) == 3 && value(Ferz) == 1 &&
+                  value(Grasshopper) == 3 && value(Alfil) == 1 &&
+                  value(Dabbaba) == 1);
+    static_assert(value(Amazon) == 12 && value(Chancellor) == 7 &&
+                  value(Archbishop) == 7 && value(Wildebeest) == 5);
+    SUCCEED();
+}
+
+// Counted and spot-checked against chess.com's start positions.
+TEST(RulesetTest, WallsMatchTheStartPositions) {
+    static_assert(Ruleset<Variant::Chess>::Walls.empty());
+    static_assert(Ruleset<Variant::MiniForest>::Walls.count() == 32);
+    static_assert(Ruleset<Variant::MiniForest>::Walls.test(
+        Bits<Variant::MiniForest>::algebraicToSquare("a8")));
+    static_assert(Ruleset<Variant::BehindTheMirror>::Walls.count() == 80);
+    static_assert(Ruleset<Variant::Clobber>::Walls ==
+                  Bits<Variant::Clobber>::fromAlgebraic(
+                      {"f1", "h1", "f2", "h2", "f3", "g3", "f4", "g4", "f5",
+                       "h5", "f6", "h6"}));
+    static_assert(
+        Ruleset<Variant::Cloister>::Walls ==
+        Bits<Variant::Cloister>::fromAlgebraic({"c3", "d3", "c4", "d4"}));
     SUCCEED();
 }
 

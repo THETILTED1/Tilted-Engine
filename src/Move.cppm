@@ -8,21 +8,25 @@ export namespace Tilted {
 template <Variant V> class Move {
   private:
     static constexpr std::size_t pieceWidth =
-        std::bit_width(Ruleset<V>::types - 1);
+        std::bit_width(Ruleset<V>::Types - 1);
     static constexpr std::size_t victimWidth =
-        std::bit_width(Ruleset<V>::types);
+        std::bit_width(Ruleset<V>::Types);
     static constexpr std::size_t squareWidth =
         std::bit_width(Bits<V>::noSquare() - 1);
+
+    static_assert((Ruleset<V>::Duck + Ruleset<V>::Spells +
+                   Ruleset<V>::Gating) <= 1,
+                  "a move has room for one second action");
 
     // Values the turn's second action can take: a duck square, a spell and its
     // square, or a gated piece.
     static constexpr std::size_t extras = [] -> std::size_t {
-        if constexpr (V == Variant::Duck)
+        if constexpr (Ruleset<V>::Duck)
             return Bits<V>::noSquare();
-        else if constexpr (V == Variant::Spell)
+        else if constexpr (Ruleset<V>::Spells)
             return 1 + 2 * Bits<V>::noSquare();
-        else if constexpr (V == Variant::Seirawan)
-            return 1 + Ruleset<V>::drops.size();
+        else if constexpr (Ruleset<V>::Gating)
+            return 1 + Ruleset<V>::Drops.size();
         else
             return 1;
     }();
@@ -42,11 +46,11 @@ template <Variant V> class Move {
         enPassantBit + 2 * Ruleset<V>::EnPassant;
 
     static constexpr std::size_t extraOffset =
-        dropBit + !Ruleset<V>::drops.empty();
+        dropBit + !Ruleset<V>::Drops.empty();
 
     static_assert(extraOffset + extraWidth <= 8 * sizeof(std::uint32_t));
 
-    static constexpr int pawn = PieceIndex<V>(Piece::Pawn);
+    static constexpr int pawn = indexOf(Ruleset<V>::pieces, Piece::Pawn);
 
     constexpr std::uint32_t substring(std::size_t offset,
                                       std::size_t width) const {
@@ -104,31 +108,31 @@ template <Variant V> class Move {
 
     // from() is left at zero: a drop comes off no square.
     static constexpr Move drop(int dropped, Square to)
-        requires(!Ruleset<V>::drops.empty())
+        requires(!Ruleset<V>::Drops.empty())
     {
         return normal(0, to, dropped).with(1, dropBit);
     }
 
     constexpr Move withDuck(Square s) const
-        requires(V == Variant::Duck)
+        requires(Ruleset<V>::Duck)
     {
         return with(s, extraOffset);
     }
 
     constexpr Move withJump(Square s) const
-        requires(V == Variant::Spell)
+        requires(Ruleset<V>::Spells)
     {
         return with(1 + s, extraOffset);
     }
     constexpr Move withFreeze(Square s) const
-        requires(V == Variant::Spell)
+        requires(Ruleset<V>::Spells)
     {
         return with(1 + Bits<V>::noSquare() + s, extraOffset);
     }
 
-    // `slot` indexes Ruleset<V>::drops, as pockets do.
+    // `slot` indexes Ruleset<V>::Drops, as pockets do.
     constexpr Move withGate(int slot) const
-        requires(V == Variant::Seirawan)
+        requires(Ruleset<V>::Gating)
     {
         return with(slot + 1, extraOffset);
     }
@@ -164,35 +168,35 @@ template <Variant V> class Move {
     }
 
     constexpr bool drop() const
-        requires(!Ruleset<V>::drops.empty())
+        requires(!Ruleset<V>::Drops.empty())
     {
         return substring(dropBit, 1);
     }
 
     constexpr Square duck() const
-        requires(V == Variant::Duck)
+        requires(Ruleset<V>::Duck)
     {
         return extra();
     }
 
     constexpr bool jumping() const
-        requires(V == Variant::Spell)
+        requires(Ruleset<V>::Spells)
     {
         return extra() > 0 && extra() <= Bits<V>::noSquare();
     }
     constexpr bool freezing() const
-        requires(V == Variant::Spell)
+        requires(Ruleset<V>::Spells)
     {
         return extra() > Bits<V>::noSquare();
     }
     constexpr Square spellSquare() const
-        requires(V == Variant::Spell)
+        requires(Ruleset<V>::Spells)
     {
         return (extra() - 1) % Bits<V>::noSquare();
     }
 
     constexpr int gated() const
-        requires(V == Variant::Seirawan)
+        requires(Ruleset<V>::Gating)
     {
         return static_cast<int>(extra()) - 1;
     }

@@ -25,27 +25,32 @@ inline constexpr std::size_t MAX_IN_HAND = 16;
 inline constexpr std::size_t MAX_HISTORY_LEN = 256;
 
 enum class Piece {
-    Pawn,        // 1
-    Knight,      // 3
-    King,        // 3 (non royal)
-    Bishop,      // 5
-    Rook,        // 5
-    Queen,       // 9
-    Alfil,       // 1
-    Dabbaba,     // 1
-    Ferz,        // 1
-    Wazir,       // 1
-    Horse,       // 2
-    Camel,       // 3
-    Grasshopper, // 3
-    Wildebeest,  // 5
-    General,     // 5
-    Dragon,      // 7
-    Archbishop,  // 7
-    Chancellor,  // 7
-    Amazon,      // 12
+    Pawn,
+    Knight,
+    King,
+    Bishop,
+    Rook,
+    Queen,
+    Alfil,
+    Dabbaba,
+    Ferz,
+    Wazir,
+    Horse,
+    Camel,
+    Grasshopper,
+    Wildebeest,
+    General,
+    Dragon,
+    Archbishop,
+    Chancellor,
+    Amazon,
     None,
 };
+
+// chess.com's capture scores, not search weights, hence the bishop's 5; the
+// king's is a commoner's.
+inline constexpr std::array<int, static_cast<std::size_t>(Piece::None)>
+    PieceValues{1, 3, 3, 5, 5, 9, 1, 1, 1, 1, 2, 3, 3, 5, 5, 7, 7, 7, 12};
 
 inline constexpr std::string_view PieceChars = "PNKBRQISFWUCGVMDHEA";
 
@@ -84,6 +89,7 @@ enum class Variant {
     Clobber,
     Cloister, // 6x6 minus center 2x2, Wazirs only, no royal, petrified,
               // stalemate loses, droppable captures
+    Trapdoor,
     None
 };
 

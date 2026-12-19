@@ -208,6 +208,21 @@ Bitboard<M, N>::fromAlgebraic(std::initializer_list<std::string_view> names) {
     return result;
 }
 
+// One character per square, rank M first: 'X' marks a square, '.' leaves it.
+template <std::size_t M, std::size_t N>
+    requires(N <= 64)
+consteval Bitboard<M, N> Bitboard<M, N>::fromDiagram(std::string_view rows) {
+    if (rows.size() != M * N)
+        throw "a diagram needs one character per square";
+    Bitboard result;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+        if (rows[i] == 'X')
+            result |= squareToBitboard(i / N * innerCols() + i % N);
+        else if (rows[i] != '.')
+            throw "a diagram holds only 'X' and '.'";
+    return result;
+}
+
 template <std::size_t M, std::size_t N>
     requires(N <= 64)
 constexpr bool Bitboard<M, N>::operator==(const Bitboard &other) const {

@@ -23,16 +23,6 @@ void Castles<V>::arrangeCastling(const std::array<Square, 2> &kings,
     rightsChange.fill(0);
     castleRights[0] = 0;
 
-    bool frc = false;
-    if constexpr (V == Variant::Chess)
-        frc = isFRC;
-
-    // KQkq, or each rook's own file under Shredder. A right no rook was named
-    // for keeps a placeholder, which no reachable mask can print.
-    std::array<char, 4> parts{'Y', 'Z', 'y', 'z'};
-    if (!frc)
-        parts = {'K', 'Q', 'k', 'q'};
-
     // between() is open, and both ends of a castling run are part of it.
     const auto span = [](Square a, Square b) {
         return Bits<V>::between(a, b) | Bits<V>::squareToBitboard(a) |
@@ -43,15 +33,14 @@ void Castles<V>::arrangeCastling(const std::array<Square, 2> &kings,
         for (const bool kingside : {true, false}) {
             const Square king = kingFrom[c];
             const Square rook = kingside ? kingRookFrom[c] : queenRookFrom[c];
+            const CastleSide &to = (kingside ? kingSide : queenSide)[c];
             if (king == Bits<V>::noSquare() || rook == Bits<V>::noSquare())
                 continue;
 
-            const Bits<V> path =
-                span(king, kingside ? kingKingTo[c] : kingQueenTo[c]);
-            const Bits<V> clear =
-                (path | span(rook, kingside ? kingRookTo[c] : queenRookTo[c])) &
-                ~(Bits<V>::squareToBitboard(king) |
-                  Bits<V>::squareToBitboard(rook));
+            const Bits<V> path = span(king, to.kingTo);
+            const Bits<V> clear = (path | span(rook, to.rookTo)) &
+                                  ~(Bits<V>::squareToBitboard(king) |
+                                    Bits<V>::squareToBitboard(rook));
 
             (kingside ? kingSafeMask : queenSafeMask)[c] = path;
             (kingside ? kingOccMask : queenOccMask)[c] = clear;
@@ -62,31 +51,13 @@ void Castles<V>::arrangeCastling(const std::array<Square, 2> &kings,
             rightsChange[king] |= bit;
             rightsChange[rook] |= bit;
             castleRights[0] |= bit;
-
-            if (frc) {
-                const char file =
-                    static_cast<char>('A' + rook % Bits<V>::innerCols());
-                parts[slot] =
-                    c == White ? file : static_cast<char>(file + ('a' - 'A'));
-            }
         }
-
-    castleChars = parts;
-}
-
-template <Variant V>
-std::string Castles<V>::castleString(std::uint8_t mask) const {
-    std::string s;
-    for (std::size_t slot = 0; slot < castleChars.size(); ++slot)
-        if (mask & (1u << slot))
-            s += castleChars[slot];
-    return s.empty() ? "-" : s;
 }
 
 template <Variant V>
     requires(Ruleset<V>::Supported)
 int Position<V>::pieceAt(const Square &s) const {
-    for (std::size_t t = 0; t < Ruleset<V>::types; ++t)
+    for (std::size_t t = 0; t < Ruleset<V>::Types; ++t)
         if (pieces[t].test(s))
             return static_cast<int>(t);
     return -1;
@@ -112,7 +83,7 @@ bool Position<V>::insufficient() const
 template <Variant V>
     requires(Ruleset<V>::Supported)
 Bits<V> Position<V>::isAttacked(const Square &s, const Color &c) const {
-    constexpr std::size_t M = Ruleset<V>::dims.ranks, N = Ruleset<V>::dims.cols;
+    constexpr std::size_t M = Ruleset<V>::Dims.ranks, N = Ruleset<V>::Dims.cols;
     const Bits<V> occ = occupied(), army = sides[c];
     Bits<V> attackers{};
 
@@ -149,9 +120,9 @@ Bits<V> Position<V>::isAttacked(const Square &s, const Color &c) const {
 template <Variant V>
     requires(Ruleset<V>::Supported)
 bool Position<V>::onHill(const Color &c) const
-    requires(!Ruleset<V>::hill.empty())
+    requires(!Ruleset<V>::Hill.empty())
 {
-    return !(those(c, Ruleset<V>::Royal) & Ruleset<V>::hill).empty();
+    return !(those(c, Ruleset<V>::Royal) & Ruleset<V>::Hill).empty();
 }
 
 template <Variant V>
@@ -172,9 +143,9 @@ Bits<V> Position<V>::isChecked(const Color &c) const
 template <Variant V>
     requires(Ruleset<V>::Supported)
 bool Position<V>::onlyPawns() const
-    requires(PieceIndex<V>(Piece::Pawn) >= 0)
+    requires(indexOf(Ruleset<V>::pieces, Piece::Pawn) >= 0)
 {
-    Bits<V> spared = pieces[PieceIndex<V>(Piece::Pawn)];
+    Bits<V> spared = pieces[indexOf(Ruleset<V>::pieces, Piece::Pawn)];
     if constexpr (Ruleset<V>::Royal >= 0)
         spared |= pieces[Ruleset<V>::Royal];
     return (occupied() & ~spared).empty();
@@ -191,21 +162,15 @@ void Position<V>::empty() {
     halfMoves = {};
     plays = {};
     clock = 0;
+    firstPly = 0;
 
     checks = {};
-    wall = {};
     pockets = {};
     bricks = {};
     points = {};
     if constexpr (Ruleset<V>::EnPassant)
         enPassant.fill(Bits<V>::noSquare());
-
-    if constexpr (V == Variant::Chess) {
-        const bool frc = castles.isFRC;
-        castles = {};
-        castles.isFRC = frc;
-    } else
-        castles = {};
+    castles = {};
 
     // beginZobrist();
 }
@@ -213,15 +178,7 @@ void Position<V>::empty() {
 template <Variant V>
     requires(Ruleset<V>::Supported)
 void Position<V>::setStartPos() {
-    std::string_view fen = Ruleset<V>::StartFen;
-
-    // Shredder names the rooks by file, and on the standard rank the outermost
-    // pair is the corner pair, so KQkq spells HAha.
-    if constexpr (V == Variant::Chess)
-        if (castles.isFRC)
-            fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1";
-
-    readFen(fen);
+    readFen(Ruleset<V>::StartFen);
 }
 
 template <Variant V>
@@ -257,8 +214,9 @@ void Position<V>::readFen(std::string_view fen) {
 
         // PieceChars is ordered by the Piece enum, so its index is the piece
         // and the case is the color.
-        const int type = PieceIndex<V>(static_cast<Piece>(
-            PieceChars.find(static_cast<char>(std::toupper(c)))));
+        const int type = indexOf(Ruleset<V>::pieces,
+                                 static_cast<Piece>(PieceChars.find(
+                                     static_cast<char>(std::toupper(c)))));
         const Color side =
             std::isupper(static_cast<unsigned char>(c)) ? White : Black;
         const Square s = rank * Bits<V>::innerCols() + file++;
@@ -272,10 +230,6 @@ void Position<V>::readFen(std::string_view fen) {
 
     segments >> field;
     if constexpr (Ruleset<V>::Castling) {
-        bool frc = false;
-        if constexpr (V == Variant::Chess)
-            frc = castles.isFRC;
-
         std::array<Square, 2> kings, kingRooks, queenRooks;
         kings.fill(Bits<V>::noSquare());
         kingRooks = queenRooks = kings;
@@ -286,31 +240,32 @@ void Position<V>::readFen(std::string_view fen) {
                 kings[c] = royal.leastSquare();
         }
 
-        // Shredder-FEN names each rook's file and never spells KQkq, so the two
-        // forms cannot collide.
-        if (frc)
-            for (const char letter : field) {
-                const std::size_t file =
-                    static_cast<std::size_t>(std::tolower(letter) - 'a');
-                if (file >= Bits<V>::cols())
-                    continue;
+        // Any letter but K and Q names its rook's file, as Shredder-FEN does;
+        // files k and q, on boards that wide, lose to X-FEN's meaning.
+        for (const char letter : field) {
+            const Color c = std::isupper(static_cast<unsigned char>(letter))
+                                ? White
+                                : Black;
+            const char upper = static_cast<char>(std::toupper(letter));
+            const Square king = kings[c];
+            if (king == Bits<V>::noSquare())
+                continue;
 
-                const Color c = std::isupper(static_cast<unsigned char>(letter))
-                                    ? White
-                                    : Black;
-                const Square s =
-                    (c == White ? Castles<V>::whiteBack : 0) + file;
-                (s > kings[c] ? kingRooks : queenRooks)[c] = s;
+            if (upper == 'K' || upper == 'Q') {
+                const bool kingside = upper == 'K';
+                (kingside ? kingRooks : queenRooks)[c] =
+                    castlingRook(c, kingside, king);
+                continue;
             }
-        else
-            for (const Color c : {Black, White}) {
-                const Square back = c == White ? Castles<V>::whiteBack : 0;
 
-                if (field.find(c == White ? 'K' : 'k') != std::string::npos)
-                    kingRooks[c] = back + Bits<V>::cols() - 1;
-                if (field.find(c == White ? 'Q' : 'q') != std::string::npos)
-                    queenRooks[c] = back;
-            }
+            const std::size_t file = static_cast<std::size_t>(upper - 'A');
+            if (file >= Bits<V>::cols())
+                continue;
+            const Square s = king - king % Bits<V>::innerCols() + file;
+            const bool kingside =
+                (s > king) == (Castles<V>::kingSide[c].rookHome > king);
+            (kingside ? kingRooks : queenRooks)[c] = s;
+        }
 
         castles.arrangeCastling(kings, kingRooks, queenRooks);
     }
@@ -322,6 +277,8 @@ void Position<V>::readFen(std::string_view fen) {
     // Short FENs stop here; empty() already zeroed the clock.
     if (segments >> field)
         halfMoves[0] = std::stoi(field);
+    const int moveNumber = segments >> field ? std::stoi(field) : 1;
+    firstPly = 2 * (moveNumber - 1) + (toMove == Black);
 
     beginZobrist();
 }
@@ -364,7 +321,7 @@ std::string Position<V>::makeFen() const {
     fen += toMove ? " w " : " b ";
 
     if constexpr (Ruleset<V>::Castling)
-        fen += castles.castleString(castles.castleRights[clock]);
+        fen += castleString(castles.castleRights[clock]);
     else
         fen += '-';
 
@@ -377,21 +334,64 @@ std::string Position<V>::makeFen() const {
     else
         fen += '-';
 
-    // The full move number is not tracked, so it reads as a placeholder.
-    return fen + ' ' + std::to_string(sinceReset()) + " 1023";
+    return fen + ' ' + std::to_string(sinceReset()) + ' ' +
+           std::to_string(fullMove());
 }
 
 template <Variant V>
     requires(Ruleset<V>::Supported)
-std::string Position<V>::moveUCI(const Move<V> &m) const {
+Square Position<V>::castlingRook(const Color &c, bool kingside,
+                                 Square king) const
+    requires(Ruleset<V>::Castling)
+{
+    constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
+    const Square home =
+        (kingside ? Castles<V>::kingSide : Castles<V>::queenSide)[c].rookHome;
+    const Bits<V> run =
+        (Bits<V>::between(home, king) & Bits<V>::rankMask(home)) |
+        Bits<V>::squareToBitboard(home);
+    const Bits<V> rooks = run & those(c, rook);
+
+    if (rooks.empty())
+        return home;
+    return home < king ? rooks.leastSquare() : rooks.mostSquare();
+}
+
+// X-FEN: K or Q while that names the castling rook, else the rook's file.
+template <Variant V>
+    requires(Ruleset<V>::Supported)
+std::string Position<V>::castleString(std::uint8_t mask) const
+    requires(Ruleset<V>::Castling)
+{
+    std::string s;
+    for (std::size_t slot = 0; slot < 4; ++slot) {
+        if (!(mask & (1u << slot)))
+            continue;
+
+        const Color c = slot < 2 ? White : Black;
+        const bool kingside = slot % 2 == 0;
+        const Square rook =
+            (kingside ? castles.kingRookFrom : castles.queenRookFrom)[c];
+        const char letter =
+            castlingRook(c, kingside, castles.kingFrom[c]) == rook
+                ? (kingside ? 'K' : 'Q')
+                : static_cast<char>('A' + rook % Bits<V>::innerCols());
+        s += c == White ? letter : static_cast<char>(std::tolower(letter));
+    }
+    return s.empty() ? "-" : s;
+}
+
+template <Variant V>
+    requires(Ruleset<V>::Supported)
+std::string Position<V>::moveUCI(const Move<V> &m, bool chess960) const {
     Square to = m.to();
 
-    // 960 GUIs read a castle as king-takes-rook: on a shuffled rank the king's
-    // own destination is ambiguous with a one-step king move.
-    if constexpr (V == Variant::Chess)
-        if (m.castling() && castles.isFRC) {
-            const Color side = to >= Castles<V>::whiteBack ? White : Black;
-            to = to == Castles<V>::kingKingTo[side]
+    // On a shuffled rank the king's own landing can read as a one-step move.
+    if constexpr (Ruleset<V>::Castling)
+        if (chess960 && m.castling()) {
+            const Color side =
+                m.from() == castles.kingFrom[White] ? White : Black;
+            to = to == Castles<V>::kingSide[side].kingTo
                      ? castles.kingRookFrom[side]
                      : castles.queenRookFrom[side];
         }
@@ -413,8 +413,8 @@ void Position<V>::print() {
     const std::array<std::string, 2> sideNames{"Black", "White"};
     printBoards(std::cout, sides, sideNames);
 
-    std::array<std::string, Ruleset<V>::types> typeNames;
-    for (std::size_t t = 0; t < Ruleset<V>::types; ++t)
+    std::array<std::string, Ruleset<V>::Types> typeNames;
+    for (std::size_t t = 0; t < Ruleset<V>::Types; ++t)
         typeNames[t] =
             PieceNames[static_cast<std::size_t>(Ruleset<V>::pieces[t])];
     printBoards(std::cout, pieces, typeNames);
@@ -424,8 +424,8 @@ void Position<V>::print() {
               << "lastPlayed " << (last.data ? moveUCI(last) : "-") << '\n';
 
     if constexpr (Ruleset<V>::Castling)
-        std::cout << "castling   "
-                  << castles.castleString(castles.castleRights[clock]) << '\n';
+        std::cout << "castling   " << castleString(castles.castleRights[clock])
+                  << '\n';
 
     if constexpr (Ruleset<V>::EnPassant)
         std::cout << "enPassant  "
@@ -442,7 +442,7 @@ template <Variant V>
 void Position<V>::beginZobrist() {
     Hash h = 0;
 
-    for (std::size_t t = 0; t < Ruleset<V>::types; ++t) {
+    for (std::size_t t = 0; t < Ruleset<V>::Types; ++t) {
         for (Bits<V> b = pieces[t] & sides[Black]; !b.empty();)
             h ^= Zobrist::piece<V>(Black, t, b.popLeastSquare());
         for (Bits<V> b = pieces[t] & sides[White]; !b.empty();)
@@ -486,6 +486,7 @@ void Position<V>::forget() {
     if constexpr (Ruleset<V>::Castling)
         castles.castleRights[0] = castles.castleRights[clock];
 
+    firstPly += clock;
     clock = 0;
 }
 
@@ -495,7 +496,7 @@ template <Variant V>
     requires(Ruleset<V>::Supported)
 void Position<V>::makeMove(const Move<V> &m) {
     const Square start = m.from(), end = m.to();
-    const std::size_t moving = m.moving(), ending = m.ending();
+    const int moving = m.moving(), ending = m.ending();
     const Color enemy = static_cast<Color>(!toMove);
 
     // Index grows toward White's home rank, so a mover's own side is +stride.
@@ -541,13 +542,15 @@ void Position<V>::makeMove(const Move<V> &m) {
     }
 
     bool reset = m.capturing();
-    if constexpr (PieceIndex<V>(Piece::Pawn) >= 0)
-        reset |= moving == static_cast<std::size_t>(PieceIndex<V>(Piece::Pawn));
+    constexpr int pawn = indexOf(Ruleset<V>::pieces, Piece::Pawn);
+    if constexpr (pawn >= 0)
+        reset |= moving == pawn;
     halfMoves[clock] = reset ? 0 : halfMoves[clock - 1] + 1;
 
     if constexpr (Ruleset<V>::Castling) {
-        static_assert(PieceIndex<V>(Piece::Rook) >= 0, "castling needs a rook");
-        constexpr std::size_t rook = PieceIndex<V>(Piece::Rook);
+        static_assert(indexOf(Ruleset<V>::pieces, Piece::Rook) >= 0,
+                      "castling needs a rook");
+        constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
 
         std::uint8_t &rights = castles.castleRights[clock];
         rights = castles.castleRights[clock - 1];
@@ -561,11 +564,12 @@ void Position<V>::makeMove(const Move<V> &m) {
         }
 
         if (m.castling()) {
-            const bool kingside = end == Castles<V>::kingKingTo[toMove];
+            const bool kingside = end == Castles<V>::kingSide[toMove].kingTo;
             const Square rookFrom = kingside ? castles.kingRookFrom[toMove]
                                              : castles.queenRookFrom[toMove];
-            const Square rookTo = kingside ? Castles<V>::kingRookTo[toMove]
-                                           : Castles<V>::queenRookTo[toMove];
+            const Square rookTo = kingside
+                                      ? Castles<V>::kingSide[toMove].rookTo
+                                      : Castles<V>::queenSide[toMove].rookTo;
 
             sides[toMove].toggle(rookFrom);
             sides[toMove].toggle(rookTo);
@@ -586,7 +590,7 @@ void Position<V>::unmakeMove() {
     const Move<V> m = lastPlayed();
 
     const Square start = m.from(), end = m.to();
-    const std::size_t moving = m.moving(), ending = m.ending();
+    const int moving = m.moving(), ending = m.ending();
     const std::size_t stride = Bits<V>::innerCols();
 
     toMove = static_cast<Color>(!toMove);
@@ -610,13 +614,14 @@ void Position<V>::unmakeMove() {
 
     if constexpr (Ruleset<V>::Castling)
         if (m.castling()) {
-            constexpr std::size_t rook = PieceIndex<V>(Piece::Rook);
+            constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
 
-            const bool kingside = end == Castles<V>::kingKingTo[toMove];
+            const bool kingside = end == Castles<V>::kingSide[toMove].kingTo;
             const Square rookFrom = kingside ? castles.kingRookFrom[toMove]
                                              : castles.queenRookFrom[toMove];
-            const Square rookTo = kingside ? Castles<V>::kingRookTo[toMove]
-                                           : Castles<V>::queenRookTo[toMove];
+            const Square rookTo = kingside
+                                      ? Castles<V>::kingSide[toMove].rookTo
+                                      : Castles<V>::queenSide[toMove].rookTo;
 
             sides[toMove].toggle(rookFrom);
             sides[toMove].toggle(rookTo);

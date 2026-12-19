@@ -12,9 +12,9 @@ import Move;
 import Bitboard; // to anchor the hand-derived widths against the real geometry
 
 using Tilted::Bits;
+using Tilted::indexOf;
 using Tilted::Move;
 using Tilted::Piece;
-using Tilted::PieceIndex;
 using Tilted::Ruleset;
 using Tilted::Square;
 using Tilted::Variant;
@@ -23,7 +23,7 @@ using Tilted::Variant;
 // static_asserts fail if the geometry moves out from under the layout below.
 namespace chess {
 static_assert(Bits<Variant::Chess>::noSquare() == 64);
-static_assert(Ruleset<Variant::Chess>::types == 6);
+static_assert(Ruleset<Variant::Chess>::Types == 6);
 
 constexpr std::size_t sq = 6, pc = 3;
 constexpr std::size_t fromBit = 0, toBit = sq, movingBit = 2 * sq;
@@ -32,9 +32,9 @@ constexpr std::size_t castlingBit = victimBit + pc;     // 21
 constexpr std::size_t enPassantBit = castlingBit + 1;   // 22
 constexpr std::size_t doublePushBit = enPassantBit + 1; // 23
 
-constexpr int PAWN = PieceIndex<Variant::Chess>(Piece::Pawn);
-constexpr int ROOK = PieceIndex<Variant::Chess>(Piece::Rook);
-constexpr int QUEEN = PieceIndex<Variant::Chess>(Piece::Queen);
+constexpr int PAWN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
+constexpr int ROOK = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Rook);
+constexpr int QUEEN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Queen);
 } // namespace chess
 
 // e7e5: mover and ending piece agree, nothing captured, double push set.
@@ -91,12 +91,13 @@ TEST(MoveTest, FlagsPackDownWhenTheRulesetOmitsOne) {
 // XXL has the widest fields: 224 padded squares and 11 types.
 TEST(MoveTest, XXLDecodesItsWideFields) {
     static_assert(Bits<Variant::XXL>::noSquare() == 224);
-    static_assert(Ruleset<Variant::XXL>::types == 11);
+    static_assert(Ruleset<Variant::XXL>::Types == 11);
 
     constexpr std::size_t sq = 8, pc = 4;
     constexpr std::size_t victimBit = 2 * sq + 2 * pc;        // 24
     constexpr std::size_t doublePushBit = victimBit + pc + 2; // 30
-    constexpr int AMAZON = PieceIndex<Variant::XXL>(Piece::Amazon);
+    constexpr int AMAZON =
+        indexOf(Ruleset<Variant::XXL>::pieces, Piece::Amazon);
 
     const Move<Variant::XXL> m{
         221u | (13u << sq) | (std::uint32_t(AMAZON) << (2 * sq)) |
@@ -153,7 +154,7 @@ TEST(MoveTest, SeirawanNamesThePieceItGates) {
 TEST(MoveTest, BuildersMatchTheHandLayout) {
     using namespace chess;
     using M = Move<Variant::Chess>;
-    constexpr int KING = PieceIndex<Variant::Chess>(Piece::King);
+    constexpr int KING = indexOf(Ruleset<Variant::Chess>::pieces, Piece::King);
     const auto word = [](Square from, Square to, int moving, int ending,
                          int victim) {
         return std::uint32_t(from) | std::uint32_t(to) << toBit |
@@ -198,7 +199,7 @@ TEST(MoveTest, DropsCarryThePieceAndSquare) {
 // Cloister has exactly one piece type, so moving and ending are zero-width and
 // must read 0, not garbage. victim still needs a bit to say "nothing".
 TEST(MoveTest, CloisterHasZeroWidthPieceFields) {
-    static_assert(Ruleset<Variant::Cloister>::types == 1);
+    static_assert(Ruleset<Variant::Cloister>::Types == 1);
 
     const Move<Variant::Cloister> m{5u | (9u << 6) | (1u << 12) | (1u << 13)};
     EXPECT_EQ(m.from(), 5u);
@@ -224,7 +225,7 @@ TEST(MoveTest, SentinelsAreUnreachableAsRealMoves) {
     const auto bad = Move<Variant::Chess>::invalid();
     EXPECT_EQ(bad.data, ~std::uint32_t(0));
     EXPECT_EQ(bad.moving(), 7) << "7 is not a legal Chess type index";
-    EXPECT_GE(bad.moving(), static_cast<int>(Ruleset<Variant::Chess>::types));
+    EXPECT_GE(bad.moving(), static_cast<int>(Ruleset<Variant::Chess>::Types));
 }
 
 // Accessors are constexpr, so a Move is usable in a constant expression.

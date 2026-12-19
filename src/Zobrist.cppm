@@ -12,7 +12,7 @@ constexpr Hash SEED = 0xD1B54A32D192ED03;
 // Bits<V>::noSquare() is one past the last bit, so it is exactly the padded
 // square count -- the row stride for a variant's slice of the piece table.
 template <Variant V>
-constexpr std::size_t footprint = Ruleset<V>::types * Bits<V>::noSquare();
+constexpr std::size_t footprint = Ruleset<V>::Types * Bits<V>::noSquare();
 
 template <typename F> consteval std::size_t maxOverVariants(F f) {
     std::size_t max = 0;
@@ -25,7 +25,7 @@ template <typename F> consteval std::size_t maxOverVariants(F f) {
 constexpr std::size_t MAX_KEYS =
     maxOverVariants([]<Variant V>() { return footprint<V>; });
 constexpr std::size_t MAX_DROP_TYPES =
-    maxOverVariants([]<Variant V>() { return Ruleset<V>::drops.size(); });
+    maxOverVariants([]<Variant V>() { return Ruleset<V>::Drops.size(); });
 constexpr std::size_t MAX_FILES =
     maxOverVariants([]<Variant V>() { return Bits<V>::cols(); });
 constexpr std::size_t MAX_SQUARES =
@@ -77,7 +77,7 @@ constexpr auto brickKeys = [] {
 constexpr Hash turnKey = 0xC1A5537E2D9B4E86;
 
 export template <Variant V>
-constexpr Hash piece(Color color, std::size_t type, Square square) {
+constexpr Hash piece(Color color, int type, Square square) {
     return pieceKeys[color][type * Bits<V>::noSquare() + square];
 }
 
@@ -91,8 +91,8 @@ export constexpr Hash enPassant(std::size_t file) {
     return enPassantKeys[file];
 }
 
-// `slot` is the piece's place in Ruleset<V>::drops, not its type index.
-export constexpr Hash pocket(Color color, std::size_t slot, std::size_t count) {
+// `slot` is the piece's place in Ruleset<V>::Drops, not its type index.
+export constexpr Hash pocket(Color color, int slot, int count) {
     return pocketKeys[color][slot][count];
 }
 

@@ -8,7 +8,7 @@ export namespace Tilted {
 template <Variant V> class MoveList {
   public:
     static constexpr std::size_t capacity =
-        4 * Ruleset<V>::dims.ranks * Ruleset<V>::dims.cols;
+        4 * Ruleset<V>::Dims.ranks * Ruleset<V>::Dims.cols;
 
     void push(const Move<V> &m) { moves[filled++] = m; }
     void clear() { filled = 0; }

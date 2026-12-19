@@ -8,21 +8,25 @@ export import Util;
 
 export namespace Tilted {
 
+struct CastleSide {
+    Square rookHome, kingTo, rookTo;
+};
+
 template <Variant V> struct Castles {
     std::array<std::uint8_t, MAX_HISTORY_LEN>
         castleRights; // last 4 bits q k Q K
 
     std::array<Square, 2> kingFrom, kingRookFrom, queenRookFrom;
 
-    static constexpr Square whiteBack =
-        (Bits<V>::ranks() - 1) * Bits<V>::innerCols();
+    // One castling letter's squares, in castleRights' bit order (K, Q, k, q).
+    // The rook lands beside the king, on the side away from its home.
+    static consteval CastleSide castleSide(std::size_t slot);
 
-    static constexpr std::array<Square, 2> kingRookTo{
-        Bits<V>::cols() - 3, whiteBack + Bits<V>::cols() - 3};
-    static constexpr std::array<Square, 2> queenRookTo{3, whiteBack + 3};
-    static constexpr std::array<Square, 2> kingKingTo{
-        Bits<V>::cols() - 2, whiteBack + Bits<V>::cols() - 2};
-    static constexpr std::array<Square, 2> kingQueenTo{2, whiteBack + 2};
+    // Indexed by Color, so Black's slots come first.
+    static constexpr std::array<CastleSide, 2> kingSide{castleSide(2),
+                                                        castleSide(0)};
+    static constexpr std::array<CastleSide, 2> queenSide{castleSide(3),
+                                                         castleSide(1)};
 
     std::array<Bits<V>, 2> kingSafeMask;
     std::array<Bits<V>, 2> queenSafeMask;
@@ -32,8 +36,6 @@ template <Variant V> struct Castles {
 
     std::array<std::uint8_t, Bits<V>::noSquare()> rightsChange;
 
-    [[no_unique_address]] Util::Conditional<V == Variant::Chess, bool> isFRC;
-
     std::uint8_t rights(const Color &c) {
         return std::uint8_t(0b11 << (2 * (White - c)));
     }
@@ -42,13 +44,23 @@ template <Variant V> struct Castles {
     void arrangeCastling(const std::array<Square, 2> &kings,
                          const std::array<Square, 2> &kingRooks,
                          const std::array<Square, 2> &queenRooks);
-
-    // One letter per right, in castleRights' bit order. FRC names rooks by
-    // file.
-    std::array<char, 4> castleChars{'K', 'Q', 'k', 'q'};
-
-    std::string castleString(std::uint8_t mask) const;
 };
+
+template <Variant V>
+consteval CastleSide Castles<V>::castleSide(std::size_t slot) {
+    if constexpr (Ruleset<V>::CastleSquares.empty()) {
+        const Square back =
+            slot < 2 ? (Bits<V>::ranks() - 1) * Bits<V>::innerCols() : 0;
+        const Square edge = back + Bits<V>::cols() - 1;
+        return slot % 2 == 0 ? CastleSide{edge, edge - 1, edge - 2}
+                             : CastleSide{back, back + 2, back + 3};
+    } else {
+        const Castle given = Ruleset<V>::CastleSquares[slot];
+        const Square home = Bits<V>::fromAlgebraic({given.rook}).leastSquare();
+        const Square king = Bits<V>::fromAlgebraic({given.king}).leastSquare();
+        return {home, king, home > king ? king - 1 : king + 1};
+    }
+}
 
 template <Variant V>
     requires(Ruleset<V>::Supported)
@@ -56,7 +68,7 @@ class Position {
   public:
     Position() = default;
 
-    std::array<Bits<V>, Ruleset<V>::types> pieces{};
+    std::array<Bits<V>, Ruleset<V>::Types> pieces{};
     std::array<Bits<V>, 2> sides{};
     Color toMove;
 
@@ -65,18 +77,17 @@ class Position {
     std::array<Move<V>, MAX_HISTORY_LEN> plays;
 
     int clock;
+    // The game's ply at clock 0, from the FEN's move number and side to move.
+    int firstPly;
 
     [[no_unique_address]] Util::Conditional<Ruleset<V>::Checky != 0,
-                                            std::array<std::size_t, 2>> checks;
-    [[no_unique_address]] Util::Conditional<Ruleset<V>::Nonrectangle, Bits<V>>
-        wall;
+                                            std::array<int, 2>> checks;
     [[no_unique_address]] Util::Conditional<
-        !Ruleset<V>::drops.empty(),
-        Util::Table<std::size_t, 2, Ruleset<V>::drops.size()>> pockets;
-    [[no_unique_address]] Util::Conditional<
-        Ruleset<V>::Petrified || V == Variant::Duck, Bits<V>> bricks;
-    [[no_unique_address]] Util::Conditional<Ruleset<V>::Points,
-                                            std::array<std::size_t, 2>> points;
+        !Ruleset<V>::Drops.empty(),
+        Util::Table<int, 2, Ruleset<V>::Drops.size()>> pockets;
+    [[no_unique_address]] Util::Conditional<Ruleset<V>::Bricks, Bits<V>> bricks;
+    [[no_unique_address]] Util::Conditional<Ruleset<V>::VictoryPoints != 0,
+                                            std::array<int, 2>> points;
     [[no_unique_address]] Util::Conditional<
         Ruleset<V>::EnPassant, std::array<Square, MAX_HISTORY_LEN>> enPassant;
     [[no_unique_address]] Util::Conditional<Ruleset<V>::Castling, Castles<V>>
@@ -95,7 +106,7 @@ class Position {
     Bits<V> anyOf(std::span<const Piece> ps) const {
         Bits<V> result{};
         for (Piece p : ps)
-            if (const int x = PieceIndex<V>(p); x >= 0)
+            if (const int x = indexOf(Ruleset<V>::pieces, p); x >= 0)
                 result |= pieces[x];
         return result;
     }
@@ -103,13 +114,22 @@ class Position {
     Bits<V> occupied() const { return sides[Black] | sides[White]; }
 
     int sinceReset() const { return halfMoves[clock]; }
+    int fullMove() const { return (firstPly + clock) / 2 + 1; }
     Hash thisHash() const { return hashes[clock]; }
     Move<V> lastPlayed() const { return plays[clock]; }
 
-    std::string moveUCI(const Move<V> &) const;
+    // A 960 GUI reads a castle as king-takes-rook.
+    std::string moveUCI(const Move<V> &, bool chess960 = false) const;
 
     void readFen(std::string_view);
     std::string makeFen() const;
+
+    // The rook K or Q names, as X-FEN reads them: the first met walking from
+    // the side's rook home toward the king, else the home itself.
+    Square castlingRook(const Color &, bool kingside, Square king) const
+        requires(Ruleset<V>::Castling);
+    std::string castleString(std::uint8_t mask) const
+        requires(Ruleset<V>::Castling);
 
     void empty();
     void setStartPos();
@@ -134,7 +154,7 @@ class Position {
         requires(Ruleset<V>::Insufficient != 0);
 
     bool onHill(const Color &) const
-        requires(!Ruleset<V>::hill.empty());
+        requires(!Ruleset<V>::Hill.empty());
 
     int thisPassant() const
         requires(Ruleset<V>::EnPassant)
@@ -143,7 +163,7 @@ class Position {
     }
 
     bool onlyPawns() const
-        requires(PieceIndex<V>(Piece::Pawn) >= 0);
+        requires(indexOf(Ruleset<V>::pieces, Piece::Pawn) >= 0);
 };
 
 } // namespace Tilted

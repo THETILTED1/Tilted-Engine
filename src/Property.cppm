@@ -14,7 +14,7 @@ template <Variant V> struct Property {
     static constexpr bool LegalBulk =
         Ruleset<V>::Royal < 0 ||
         (!hasAny<V>(Attacks::HorseLike) &&
-         !hasAny<V>(Attacks::GrasshopperLike) && V != Variant::Duck);
+         !hasAny<V>(Attacks::GrasshopperLike) && !Ruleset<V>::Duck);
 };
 
 } // namespace Tilted

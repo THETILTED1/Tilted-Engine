@@ -243,6 +243,16 @@ TEST(BitboardConcrete, FromAlgebraic8x8) {
     EXPECT_TRUE(BB::fromAlgebraic({}).empty());
 }
 
+// 3x5 so the diagram's rows land in both storage words.
+TEST(BitboardConcrete, FromDiagram3x5) {
+    using BB = Bitboard<3, 5>;
+    constexpr BB marked = BB::fromDiagram("X...."
+                                          "....."
+                                          "...XX");
+    EXPECT_EQ(marked, BB::fromAlgebraic({"a3", "d1", "e1"}));
+    EXPECT_TRUE(BB::fromDiagram("...............").empty());
+}
+
 // 3x5: innerCols=8, stored in two 16-bit words. Rank 2 (bit 16) lives in the
 // second word, so north/south here cross a word boundary.
 TEST(BitboardConcrete, CrossWord3x5) {

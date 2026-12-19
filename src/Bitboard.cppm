@@ -34,6 +34,7 @@ class Bitboard {
     static constexpr Square algebraicToSquare(std::string_view name);
     static consteval Bitboard
     fromAlgebraic(std::initializer_list<std::string_view> names);
+    static consteval Bitboard fromDiagram(std::string_view rows);
 
     constexpr bool operator==(const Bitboard &other) const;
     constexpr bool empty() const;
