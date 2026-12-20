@@ -64,6 +64,9 @@ inline constexpr std::string_view StandardFen =
 struct Defaults {
     static constexpr auto pieces = ChessMen;
     static constexpr Piece RoyalPiece = King;
+    // Belongs to no side: blocks, and either side may take it for its value,
+    // but it never moves or attacks. None disables.
+    static constexpr Piece Neutral = None;
     // Empty means every piece but the pawn and the royal, or none without a
     // pawn.
     static constexpr std::array<Piece, 0> Promotions{};
@@ -172,7 +175,7 @@ template <> struct Rules<Variant::Chess> : Defaults {
 template <> struct Rules<Variant::Atomic> : Defaults {
     static constexpr std::string_view Name = "atomic";
     static constexpr std::string_view StartFen = StandardFen;
-    static constexpr int Insufficient = 1;
+    static constexpr int Insufficient = 2;
 };
 
 // No royal, so the king is promotable like any other man.
@@ -191,7 +194,6 @@ template <> struct Rules<Variant::ThreeCheck> : Defaults {
     static constexpr std::string_view Name = "3check";
     static constexpr std::string_view StartFen = StandardFen;
     static constexpr int Checky = 3;
-    static constexpr int Insufficient = 2;
 };
 
 // White is a kingless pawn swarm, so only Black holds castling rights.
@@ -323,13 +325,15 @@ template <> struct Rules<Variant::BehindTheMirror> : Defaults {
 // Unconfirmed whether the king is placed from the pocket too.
 template <> struct Rules<Variant::Setup> : Defaults {
     static constexpr std::string_view Name = "setup";
-    static constexpr auto Drops = without<pieces, std::array{King}>();
+    static constexpr auto Drops = pieces;
+    static constexpr int Insufficient = 1;
     static constexpr int SetupBudget = 39;
     static constexpr bool Castling = false;
 };
 
 template <> struct Rules<Variant::Tinyhouse> : Defaults {
-    static constexpr auto pieces = std::to_array({Pawn, King, Ferz, Wazir});
+    static constexpr auto pieces =
+        std::to_array({Pawn, King, Ferz, Wazir, Horse});
     static constexpr std::string_view Name = "tinyhouse";
     static constexpr Shape Dims{4, 4};
     static constexpr int Stalemate = 1;
@@ -370,6 +374,7 @@ template <> struct Rules<Variant::Jungle> : Defaults {
     static constexpr auto pieces = std::to_array(
         {Pawn, Knight, Camel, Grasshopper, Wildebeest, Archbishop, Chancellor});
     static constexpr Piece RoyalPiece = Grasshopper;
+    static constexpr Piece Neutral = Amazon;
     static constexpr std::string_view Name = "jungle";
     static constexpr auto Promotions =
         std::to_array({Wildebeest, Archbishop, Chancellor});
@@ -381,6 +386,7 @@ template <> struct Rules<Variant::Jungle> : Defaults {
 template <> struct Rules<Variant::Duck> : Defaults {
     static constexpr std::string_view Name = "duck";
     static constexpr std::string_view StartFen = StandardFen;
+    static constexpr int Stalemate = 1;
     static constexpr bool Regicide = true;
     static constexpr bool Duck = true;
 };
@@ -396,8 +402,10 @@ template <> struct Rules<Variant::Clobber> : Defaults {
                                             ".....XX."
                                             ".....X.X"
                                             ".....X.X");
+    static constexpr auto Hill =
+        Bits<Variant::Clobber>::fromAlgebraic({"g2", "g5"});
+    static constexpr int Stalemate = 1;
     static constexpr bool Compulsory = true;
-    // Has a hill; which squares waits on the chess.com rules exploration.
     static constexpr std::array<std::size_t, 0> DoublePush{};
     static constexpr bool Castling = false;
 };

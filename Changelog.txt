@@ -8,3 +8,4 @@ Changelog
 07-31-2026 ... 0.0.0.6 ... Add position (FEN, make/unmake, repetitions)
 08-03-2026 ... 0.0.0.7 ... Refactor rulesets per variant
 08-04-2026 ... 0.0.0.8 ... Variable-width move encoding
+12-18-2026 ... 0.0.0.9 ... Rework rulesets (mechanic fields, FRC fused into chess, per-variant letters)

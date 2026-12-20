@@ -1200,7 +1200,9 @@ TEST(RulesetTest, DropsListWhatAPocketCanHold) {
     static_assert(Ruleset<Variant::Crazyhouse>::Drops ==
                   std::to_array({Pawn, Knight, Bishop, Rook, Queen}));
     static_assert(Ruleset<Variant::Tinyhouse>::Drops ==
-                  std::to_array({Pawn, Ferz, Wazir}));
+                  std::to_array({Pawn, Ferz, Wazir, Horse}));
+    static_assert(Ruleset<Variant::Setup>::Drops ==
+                  std::to_array({Pawn, Knight, King, Bishop, Rook, Queen}));
     static_assert(Ruleset<Variant::Seirawan>::Drops ==
                   std::to_array({Archbishop, Chancellor}));
     static_assert(Ruleset<Variant::Cloister>::Drops == std::to_array({Wazir}));
