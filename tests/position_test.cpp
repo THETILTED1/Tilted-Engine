@@ -294,7 +294,7 @@ TEST(PositionTest, OnlyPawnsOnPaddedBoards) {
     constexpr Variant Goth = Variant::Gothic;
     EXPECT_TRUE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/10 w - - 0 1"));
     EXPECT_TRUE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/1P8 w - - 0 1"));
-    EXPECT_FALSE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/1PE7 w - - 0 1"));
+    EXPECT_FALSE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/1PC7 w - - 0 1"));
 
     const std::string bare = "14/14/14/14/14/14/14/14/14/14/14/14/14";
     EXPECT_TRUE(onlyPawnsIn<Variant::XXL>("14/" + bare + " w - - 0 1"));
@@ -523,7 +523,7 @@ TEST(PositionTest, ReadFenParsesTheBoardAndTheCounters) {
     EXPECT_EQ(p.castles.queenRookFrom, start.castles.queenRookFrom);
     EXPECT_EQ(p.thisHash(), start.thisHash()) << "rights folded in and all";
 
-    p.readFen("4k3/8/8/8/4pP2/8/8/4K3 b Kq f3 7 40");
+    p.readFen("r3k3/8/8/8/4pP2/8/8/4K2R b Kq f3 7 40");
     EXPECT_EQ(p.castles.castleRights[0], 0b1001) << "K and q only";
 
     p.readFen("4k3/8/8/8/4pP2/8/8/4K3 b - f3 7 40");
@@ -567,20 +567,54 @@ TEST(PositionTest, ReadFenReadsShredderCastling) {
     EXPECT_EQ(x.thisHash(), p.thisHash());
 }
 
+// Chess has no amazon: its square stays empty and the rank still lines up.
+TEST(PositionTest, ReadFenPlacesOnlyWhatFitsTheBoard) {
+    Position<Variant::Chess> p{};
+    p.readFen("4k3/8/8/8/8/8/8/A3K3 w - - 0 1");
+    EXPECT_EQ(p.pieceAt(E::at(1, 0)), -1) << "a1";
+    EXPECT_EQ(p.pieceAt(E::at(1, 4)), E::index(Piece::King)) << "e1";
+    expectConsistent(p);
+
+    p.readFen("4k3/8/8/8/8/8/8/4K3Q/Q7 w - - 0 1");
+    EXPECT_EQ(p.occupied().count(), 2u) << "a ninth file and a ninth rank";
+
+    p.readFen("4k3/8/8/8/8/8/8/Q~3K3 w - - 0 1");
+    EXPECT_EQ(p.pieceAt(E::at(1, 4)), E::index(Piece::King))
+        << "a mark takes no square";
+    expectConsistent(p);
+}
+
+// What the board doesn't back up is dropped; a missing field is its default.
+TEST(PositionTest, ReadFenKeepsOnlyWhatThePositionBacks) {
+    Position<Variant::Chess> p{};
+    p.readFen("4k3/8/8/8/8/8/8/4K3 b KQkq e3 x -3");
+    EXPECT_EQ(p.castles.castleRights[0], 0) << "no rook to castle with";
+    EXPECT_EQ(p.thisPassant(), Bits<Variant::Chess>::noSquare())
+        << "no pawn jumped past e3";
+    EXPECT_EQ(p.sinceReset(), 0);
+    EXPECT_EQ(p.fullMove(), 1);
+
+    p.readFen("4k3/8/8/8/8/8/4K3/R6R w KQ - 0 1");
+    EXPECT_EQ(p.castles.castleRights[0], 0) << "the king left its rank";
+
+    p.readFen("4k3/8/8/8/8/8/8/4K3");
+    EXPECT_EQ(p.makeFen(), "4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+}
+
 // Ten files on a sixteen-wide row: an empty rank is "10", padding never shows.
 TEST(PositionTest, ReadFenHandlesWideBoards) {
     using G = Enc<Variant::Gothic>;
     Position<Variant::Gothic> p{}, start{};
     start.setStartPos();
-    // PieceChars spells Chancellor 'E' and Archbishop 'H', not the 'C' and 'A'
-    // that Capablanca FENs use elsewhere.
     p.readFen(
-        "rnbqekhbnr/pppppppppp/10/10/10/10/PPPPPPPPPP/RNBQEKHBNR w - - 0 1");
+        "rnbqckabnr/pppppppppp/10/10/10/10/PPPPPPPPPP/RNBQCKABNR w - - 0 1");
 
     EXPECT_EQ(p.pieces, start.pieces);
     EXPECT_EQ(p.sides, start.sides);
     EXPECT_EQ(p.pieceAt(G::at(8, 9)), G::index(Piece::Rook))
         << "j8, the last file";
+    EXPECT_EQ(p.pieceAt(G::at(1, 6)), G::index(Piece::Archbishop))
+        << "Gothic's A, where Seirawan writes H";
     expectConsistent(p);
 }
 
@@ -592,7 +626,7 @@ TEST(PositionTest, MakeFenRoundTripsWithReadFen) {
 
     for (const std::string &fen :
          {"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
-          "4k3/8/8/8/4pP2/8/8/4K3 b Kq f3 7 40",
+          "r3k3/8/8/8/4pP2/8/8/4K2R b Kq f3 7 40",
           "8/8/8/8/8/8/8/8 w - - 0 75"}) {
         SCOPED_TRACE(fen);
         p.readFen(fen);
@@ -602,14 +636,14 @@ TEST(PositionTest, MakeFenRoundTripsWithReadFen) {
     // Ten files: an empty rank is "10", and the padding never shows.
     Position<Variant::Gothic> g{};
     g.setStartPos();
-    EXPECT_EQ(g.makeFen(), "rnbqekhbnr/pppppppppp/10/10/10/10/PPPPPPPPPP/"
-                           "RNBQEKHBNR w KQkq - 0 1");
+    EXPECT_EQ(g.makeFen(), "rnbqckabnr/pppppppppp/10/10/10/10/PPPPPPPPPP/"
+                           "RNBQCKABNR w KQkq - 0 1");
 
     // Chaturanga has neither castling nor en passant, so both fields are '-'.
     Position<Variant::Chaturanga> c{};
     c.setStartPos();
     EXPECT_EQ(c.makeFen(),
-              "rnikfinr/pppppppp/8/8/8/8/PPPPPPPP/RNIKFINR w - - 0 1");
+              "rnbkqbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBKQBNR w - - 0 1");
 }
 
 TEST(PositionTest, MakeFenWritesXFenCastling) {
@@ -1061,12 +1095,12 @@ TEST(PositionTest, InsufficientCountsMinors) {
     }
 }
 
-// Shatranj bares the king, so a lone minor still wins there. Paradigm has
-// knights but no bishops, and its Dragon is no minor.
+// Shatranj bares the king, so a lone minor still wins there. Paradigm's B is
+// its Dragon, which is no minor.
 TEST(PositionTest, InsufficientFollowsTheVariantsRules) {
     EXPECT_TRUE(
         drawnWith<Variant::Chaturanga>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
-    for (const char glyph : {'N', 'I', 'F'}) {
+    for (const char glyph : {'N', 'B', 'Q'}) {
         const std::string fen =
             std::string("4k3/8/8/8/8/8/8/4K") + glyph + "2 w - - 0 1";
         EXPECT_FALSE(drawnWith<Variant::Chaturanga>(fen))
@@ -1075,7 +1109,7 @@ TEST(PositionTest, InsufficientFollowsTheVariantsRules) {
 
     EXPECT_TRUE(drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1"));
     EXPECT_FALSE(
-        drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KD2 w - - 0 1"));
+        drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
 }
 
 TEST(PositionTest, MoveUCIWritesSquaresPromotionsAndCastles) {

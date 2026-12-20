@@ -52,8 +52,6 @@ enum class Piece {
 inline constexpr std::array<int, static_cast<std::size_t>(Piece::None)>
     PieceValues{1, 3, 3, 5, 5, 9, 1, 1, 1, 1, 2, 3, 3, 5, 5, 7, 7, 7, 12};
 
-inline constexpr std::string_view PieceChars = "PNKBRQISFWUCGVMDHEA";
-
 inline constexpr std::array<std::string_view,
                             static_cast<std::size_t>(Piece::None)>
     PieceNames{"Pawn",   "Knight",     "King",        "Bishop",     "Rook",

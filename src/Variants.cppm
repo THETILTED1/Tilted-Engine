@@ -63,6 +63,8 @@ inline constexpr std::string_view StandardFen =
 // another variant, so none inherits another's rules.
 struct Defaults {
     static constexpr auto pieces = ChessMen;
+    // One per slot, spelled as CuteChess or Fairy-Stockfish spell the variant.
+    static constexpr std::string_view Letters = "PNKBRQ";
     static constexpr Piece RoyalPiece = King;
     // Belongs to no side: blocks, and either side may take it for its value,
     // but it never moves or attacks. None disables.
@@ -217,19 +219,21 @@ template <> struct Rules<Variant::KingOfTheHill> : Defaults {
 template <> struct Rules<Variant::RacingKings> : Defaults {
     static constexpr auto pieces =
         std::to_array({Knight, King, Bishop, Rook, Queen});
+    static constexpr std::string_view Letters = "NKBRQ";
     static constexpr std::string_view Name = "racingkings";
     static constexpr auto Hill = Bits<Variant::RacingKings>::rankMask(0);
     static constexpr bool Castling = false;
 };
 
-// Shatranj under its older name. PieceChars spells the alfil 'I' and the ferz
-// 'F', so its FEN reads oddly.
+// Fairy-Stockfish's shatranj, start included: its own chaturanga puts the king
+// on e1.
 template <> struct Rules<Variant::Chaturanga> : Defaults {
     static constexpr auto pieces =
         std::to_array({Pawn, Knight, King, Rook, Alfil, Ferz});
+    static constexpr std::string_view Letters = "PNKRBQ";
     static constexpr std::string_view Name = "chaturanga";
     static constexpr std::string_view StartFen =
-        "rnikfinr/pppppppp/8/8/8/8/PPPPPPPP/RNIKFINR w - - 0 1";
+        "rnbkqbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBKQBNR w - - 0 1";
     static constexpr auto Promotions = std::to_array({Ferz});
     static constexpr int Stalemate = -1;
     static constexpr int Insufficient = 2;
@@ -241,9 +245,9 @@ template <> struct Rules<Variant::Chaturanga> : Defaults {
 template <> struct Rules<Variant::Paradigm> : Defaults {
     static constexpr auto pieces =
         std::to_array({Pawn, Knight, King, Rook, Queen, Dragon});
+    static constexpr std::string_view Letters = "PNKRQB";
     static constexpr std::string_view Name = "paradigm";
-    static constexpr std::string_view StartFen =
-        "rndqkdnr/pppppppp/8/8/8/8/PPPPPPPP/RNDQKDNR w KQkq - 0 1";
+    static constexpr std::string_view StartFen = StandardFen;
     static constexpr int Insufficient = 1;
     static constexpr bool Supported = true;
 };
@@ -253,6 +257,7 @@ template <> struct Rules<Variant::Paradigm> : Defaults {
 template <> struct Rules<Variant::MiniForest> : Defaults {
     static constexpr auto pieces = std::to_array(
         {Pawn, King, Bishop, Alfil, Dabbaba, Ferz, Camel, Grasshopper});
+    static constexpr std::string_view Letters = "PKBISFCG";
     static constexpr std::string_view Name = "miniforest";
     static constexpr auto Walls =
         Bits<Variant::MiniForest>::fromDiagram("X.X.X.X."
@@ -273,6 +278,7 @@ template <> struct Rules<Variant::XXL> : Defaults {
     static constexpr auto pieces =
         std::to_array({Pawn, Knight, King, Bishop, Rook, Queen, Camel, General,
                        Archbishop, Chancellor, Amazon});
+    static constexpr std::string_view Letters = "PNKBRQCMHEA";
     static constexpr std::string_view Name = "xxl";
     static constexpr std::string_view StartFen =
         "rnbhcmakmcebnr/pppppppppppppp/14/14/14/14/14/14/14/14/14/14/"
@@ -285,9 +291,10 @@ template <> struct Rules<Variant::XXL> : Defaults {
 
 template <> struct Rules<Variant::Gothic> : Defaults {
     static constexpr auto pieces = CapablancaMen;
+    static constexpr std::string_view Letters = "PNKBRQAC";
     static constexpr std::string_view Name = "gothic";
     static constexpr std::string_view StartFen =
-        "rnbqekhbnr/pppppppppp/10/10/10/10/PPPPPPPPPP/RNBQEKHBNR w KQkq - 0 1";
+        "rnbqckabnr/pppppppppp/10/10/10/10/PPPPPPPPPP/RNBQCKABNR w KQkq - 0 1";
     static constexpr Shape Dims{8, 10};
     static constexpr bool Supported = true;
 };
@@ -297,6 +304,7 @@ template <> struct Rules<Variant::Gothic> : Defaults {
 template <> struct Rules<Variant::BehindTheMirror> : Defaults {
     static constexpr auto pieces =
         std::to_array({Pawn, Knight, King, King, Bishop, Rook, Queen});
+    static constexpr std::string_view Letters = "PNKMBRQ";
     static constexpr std::string_view Name = "behindthemirror";
     static constexpr std::size_t PromotionRank = 11;
     static constexpr std::array<std::size_t, 1> DoublePush{5};
@@ -334,6 +342,7 @@ template <> struct Rules<Variant::Setup> : Defaults {
 template <> struct Rules<Variant::Tinyhouse> : Defaults {
     static constexpr auto pieces =
         std::to_array({Pawn, King, Ferz, Wazir, Horse});
+    static constexpr std::string_view Letters = "PKFWU";
     static constexpr std::string_view Name = "tinyhouse";
     static constexpr Shape Dims{4, 4};
     static constexpr int Stalemate = 1;
@@ -351,6 +360,7 @@ template <> struct Rules<Variant::Crazyhouse> : Defaults {
 // Hawk and elephant wait in hand to be gated in, never dropped freely.
 template <> struct Rules<Variant::Seirawan> : Defaults {
     static constexpr auto pieces = CapablancaMen;
+    static constexpr std::string_view Letters = "PNKBRQHE";
     static constexpr std::string_view Name = "seirawan";
     static constexpr auto Drops = std::to_array({Archbishop, Chancellor});
     static constexpr bool Gating = true;
@@ -373,6 +383,7 @@ template <> struct Rules<Variant::Spell> : Defaults {
 template <> struct Rules<Variant::Jungle> : Defaults {
     static constexpr auto pieces = std::to_array(
         {Pawn, Knight, Camel, Grasshopper, Wildebeest, Archbishop, Chancellor});
+    static constexpr std::string_view Letters = "PNCGVHE";
     static constexpr Piece RoyalPiece = Grasshopper;
     static constexpr Piece Neutral = Amazon;
     static constexpr std::string_view Name = "jungle";
@@ -393,6 +404,7 @@ template <> struct Rules<Variant::Duck> : Defaults {
 
 template <> struct Rules<Variant::Clobber> : Defaults {
     static constexpr auto pieces = std::to_array({Pawn, King, Rook, Wazir});
+    static constexpr std::string_view Letters = "PKRW";
     static constexpr std::string_view Name = "clobber";
     static constexpr Shape Dims{6, 8};
     static constexpr auto Walls =
@@ -412,6 +424,7 @@ template <> struct Rules<Variant::Clobber> : Defaults {
 
 template <> struct Rules<Variant::Cloister> : Defaults {
     static constexpr auto pieces = std::to_array({Wazir});
+    static constexpr std::string_view Letters = "W";
     static constexpr Piece RoyalPiece = Piece::None;
     static constexpr std::string_view Name = "cloister";
     static constexpr auto Drops = pieces;

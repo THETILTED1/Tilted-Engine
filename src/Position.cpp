@@ -185,15 +185,23 @@ template <Variant V>
     requires(Ruleset<V>::Supported)
 void Position<V>::readFen(std::string_view fen) {
     empty();
+    constexpr std::size_t stride = Bits<V>::innerCols();
 
-    std::istringstream segments{std::string(fen)};
-    std::string field;
-    segments >> field;
+    // A missing field reads as "", and every field defaults on that.
+    const auto next = [&fen] {
+        constexpr std::string_view blanks = " \t\r\n";
+        fen.remove_prefix(std::min(fen.find_first_not_of(blanks), fen.size()));
+        const std::string_view field =
+            fen.substr(0, std::min(fen.find_first_of(blanks), fen.size()));
+        fen.remove_prefix(field.size());
+        return field;
+    };
 
     // FEN reads rank 8 first and so does this numbering: the walk runs forward.
-    Square rank = 0, file = 0;
-    for (std::size_t i = 0; i < field.size(); ++i) {
-        const char c = field[i];
+    const std::string_view board = next();
+    std::size_t rank = 0, file = 0;
+    for (std::size_t i = 0; i < board.size(); ++i) {
+        const char c = board[i];
 
         if (c == '/') {
             ++rank;
@@ -201,84 +209,106 @@ void Position<V>::readFen(std::string_view fen) {
             continue;
         }
 
-        if (std::isdigit(static_cast<unsigned char>(c))) {
+        if (c >= '0' && c <= '9') {
             // A run reaches two digits once a board is ten or more wide.
             std::size_t run = 0;
-            while (i < field.size() &&
-                   std::isdigit(static_cast<unsigned char>(field[i])))
-                run = run * 10 + static_cast<std::size_t>(field[i++] - '0');
+            for (; i < board.size() && board[i] >= '0' && board[i] <= '9'; ++i)
+                run = run * 10 + static_cast<std::size_t>(board[i] - '0');
             --i;
             file += run;
             continue;
         }
 
-        // PieceChars is ordered by the Piece enum, so its index is the piece
-        // and the case is the color.
-        const int type = indexOf(Ruleset<V>::pieces,
-                                 static_cast<Piece>(PieceChars.find(
-                                     static_cast<char>(std::toupper(c)))));
-        const Color side =
-            std::isupper(static_cast<unsigned char>(c)) ? White : Black;
-        const Square s = rank * Bits<V>::innerCols() + file++;
+        // Marks such as Crazyhouse's ~ take no square.
+        const bool white = c >= 'A' && c <= 'Z';
+        if (!white && !(c >= 'a' && c <= 'z'))
+            continue;
 
-        pieces[type].toggle(s);
-        sides[side].toggle(s);
+        const int type = static_cast<int>(Ruleset<V>::Letters.find(
+            white ? c : static_cast<char>(c - ('a' - 'A'))));
+        // A piece the variant lacks, or one off the board, is left out.
+        if (type >= 0 && rank < Bits<V>::ranks() && file < Bits<V>::cols()) {
+            const Square s = rank * stride + file;
+            pieces[type].toggle(s);
+            sides[white ? White : Black].toggle(s);
+        }
+        ++file;
     }
 
-    segments >> field;
-    toMove = field[0] == 'w' ? White : Black;
+    toMove = next().starts_with('b') ? Black : White;
 
-    segments >> field;
+    const std::string_view rights = next();
     if constexpr (Ruleset<V>::Castling) {
+        constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
         std::array<Square, 2> kings, kingRooks, queenRooks;
         kings.fill(Bits<V>::noSquare());
         kingRooks = queenRooks = kings;
 
+        // Horde's White has no king to castle, and a king off its home rank
+        // has no rights to read.
         for (const Color c : {Black, White}) {
             const Bits<V> royal = those(c, Ruleset<V>::Royal);
-            if (!royal.empty()) // Horde's White has no king to castle
+            const Square home = Castles<V>::kingSide[c].rookHome;
+            if (!royal.empty() && royal.leastSquare() / stride == home / stride)
                 kings[c] = royal.leastSquare();
         }
 
         // Any letter but K and Q names its rook's file, as Shredder-FEN does;
         // files k and q, on boards that wide, lose to X-FEN's meaning.
-        for (const char letter : field) {
-            const Color c = std::isupper(static_cast<unsigned char>(letter))
-                                ? White
-                                : Black;
-            const char upper = static_cast<char>(std::toupper(letter));
+        for (const char letter : rights) {
+            const bool white = letter >= 'A' && letter <= 'Z';
+            const Color c = white ? White : Black;
+            const char upper =
+                white ? letter : static_cast<char>(letter - ('a' - 'A'));
             const Square king = kings[c];
             if (king == Bits<V>::noSquare())
                 continue;
 
+            Square s;
+            bool kingside;
             if (upper == 'K' || upper == 'Q') {
-                const bool kingside = upper == 'K';
-                (kingside ? kingRooks : queenRooks)[c] =
-                    castlingRook(c, kingside, king);
-                continue;
+                kingside = upper == 'K';
+                s = castlingRook(c, kingside, king);
+            } else {
+                const std::size_t file = static_cast<std::size_t>(upper - 'A');
+                if (file >= Bits<V>::cols())
+                    continue;
+                s = king - king % stride + file;
+                kingside =
+                    (s > king) == (Castles<V>::kingSide[c].rookHome > king);
             }
 
-            const std::size_t file = static_cast<std::size_t>(upper - 'A');
-            if (file >= Bits<V>::cols())
-                continue;
-            const Square s = king - king % Bits<V>::innerCols() + file;
-            const bool kingside =
-                (s > king) == (Castles<V>::kingSide[c].rookHome > king);
-            (kingside ? kingRooks : queenRooks)[c] = s;
+            if (those(c, rook).test(s))
+                (kingside ? kingRooks : queenRooks)[c] = s;
         }
 
         castles.arrangeCastling(kings, kingRooks, queenRooks);
     }
 
-    segments >> field;
-    if constexpr (Ruleset<V>::EnPassant)
-        enPassant[0] = Bits<V>::algebraicToSquare(field);
+    const std::string_view passed = next();
+    if constexpr (Ruleset<V>::EnPassant) {
+        constexpr int pawn = indexOf(Ruleset<V>::pieces, Piece::Pawn);
+        const Square s = Bits<V>::algebraicToSquare(passed);
+        // The pawn that jumped stands one step past the square it skipped;
+        // off the board, the unsigned step wraps and fails the bound.
+        const Square jumped = toMove == White ? s + stride : s - stride;
+        if (s != Bits<V>::noSquare() && jumped < Bits<V>::noSquare() &&
+            those(static_cast<Color>(!toMove), pawn).test(jumped) &&
+            !occupied().test(s))
+            enPassant[0] = s;
+    }
 
-    // Short FENs stop here; empty() already zeroed the clock.
-    if (segments >> field)
-        halfMoves[0] = std::stoi(field);
-    const int moveNumber = segments >> field ? std::stoi(field) : 1;
-    firstPly = 2 * (moveNumber - 1) + (toMove == Black);
+    // A quarter of int's range leaves room to double the move number.
+    const auto count = [](std::string_view field, int least) {
+        int n = 0;
+        const char *const last = field.data() + field.size();
+        const auto [stop, error] = std::from_chars(field.data(), last, n);
+        const bool valid = error == std::errc{} && stop == last && n >= least &&
+                           n <= std::numeric_limits<int>::max() / 4;
+        return valid ? n : least;
+    };
+    halfMoves[0] = count(next(), 0);
+    firstPly = 2 * (count(next(), 1) - 1) + (toMove == Black);
 
     beginZobrist();
 }
@@ -286,39 +316,47 @@ void Position<V>::readFen(std::string_view fen) {
 template <Variant V>
     requires(Ruleset<V>::Supported)
 std::string Position<V>::makeFen() const {
+    constexpr std::size_t stride = Bits<V>::innerCols();
+
+    // Each piece is visited once, rather than each square asking every type.
+    std::array<char, Bits<V>::ranks() * stride> board{};
+    for (std::size_t t = 0; t < Ruleset<V>::Types; ++t) {
+        const char glyph = Ruleset<V>::Letters[t];
+        for (Bits<V> b = pieces[t] & sides[White]; !b.empty();)
+            board[b.popLeastSquare()] = glyph;
+        for (Bits<V> b = pieces[t] & sides[Black]; !b.empty();)
+            board[b.popLeastSquare()] = static_cast<char>(glyph + ('a' - 'A'));
+    }
+
     std::string fen;
+    fen.reserve(Bits<V>::ranks() * (Bits<V>::cols() + 1) + 32);
+
+    // At most 64 files, so a run of empty squares has at most two digits.
+    const auto run = [&fen](std::size_t n) {
+        if (n >= 10)
+            fen += static_cast<char>('0' + n / 10);
+        if (n)
+            fen += static_cast<char>('0' + n % 10);
+    };
 
     for (Square r = 0; r < Bits<V>::ranks(); ++r) {
         std::size_t empties = 0;
-
         for (Square f = 0; f < Bits<V>::cols(); ++f) {
-            const Square s = r * Bits<V>::innerCols() + f;
-            const int type = pieceAt(s);
-
-            if (type < 0) {
+            const char glyph = board[r * stride + f];
+            if (!glyph) {
                 ++empties;
                 continue;
             }
-
-            if (empties) { // a run reaches two digits past nine files
-                fen += std::to_string(empties);
-                empties = 0;
-            }
-
-            const char glyph =
-                PieceChars[static_cast<std::size_t>(Ruleset<V>::pieces[type])];
-            fen += sides[White].test(s)
-                       ? glyph
-                       : static_cast<char>(glyph + ('a' - 'A'));
+            run(empties);
+            empties = 0;
+            fen += glyph;
         }
-
-        if (empties)
-            fen += std::to_string(empties);
+        run(empties);
         if (r + 1 < Bits<V>::ranks())
             fen += '/';
     }
 
-    fen += toMove ? " w " : " b ";
+    fen += toMove == White ? " w " : " b ";
 
     if constexpr (Ruleset<V>::Castling)
         fen += castleString(castles.castleRights[clock]);
@@ -334,8 +372,8 @@ std::string Position<V>::makeFen() const {
     else
         fen += '-';
 
-    return fen + ' ' + std::to_string(sinceReset()) + ' ' +
-           std::to_string(fullMove());
+    std::format_to(std::back_inserter(fen), " {} {}", sinceReset(), fullMove());
+    return fen;
 }
 
 template <Variant V>
@@ -400,9 +438,7 @@ std::string Position<V>::moveUCI(const Move<V> &m, bool chess960) const {
         Bits<V>::squareToAlgebraic(m.from()) + Bits<V>::squareToAlgebraic(to);
 
     if (m.ending() != m.moving())
-        uci += static_cast<char>(PieceChars[static_cast<std::size_t>(
-                                     Ruleset<V>::pieces[m.ending()])] +
-                                 ('a' - 'A'));
+        uci += static_cast<char>(Ruleset<V>::Letters[m.ending()] + ('a' - 'A'));
 
     return uci;
 }
