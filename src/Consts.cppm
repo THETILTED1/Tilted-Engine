@@ -31,10 +31,17 @@ enum class Piece {
     Bishop,
     Rook,
     Queen,
+    ShogiPawn,
+    StoneGeneral,
+    SidePawn,
     Alfil,
     Dabbaba,
     Ferz,
     Wazir,
+    Lance,
+    ShogiKnight,
+    Silver,
+    Gold,
     Horse,
     Camel,
     Grasshopper,
@@ -47,17 +54,21 @@ enum class Piece {
     None,
 };
 
-// chess.com's capture scores, not search weights, hence the bishop's 5; the
-// king's is a commoner's.
+// chess.com's capture scores and shogi's impasse counts, not search weights,
+// hence the bishop's 5; the king's is a commoner's.
 inline constexpr std::array<int, static_cast<std::size_t>(Piece::None)>
-    PieceValues{1, 3, 3, 5, 5, 9, 1, 1, 1, 1, 2, 3, 3, 5, 5, 7, 7, 7, 12};
+    PieceValues{1, 3, 3, 5, 5, 9, 1, 1, 1, 1, 1, 1, 1,
+                1, 1, 1, 1, 2, 3, 3, 5, 5, 7, 7, 7, 12};
 
 inline constexpr std::array<std::string_view,
                             static_cast<std::size_t>(Piece::None)>
-    PieceNames{"Pawn",   "Knight",     "King",        "Bishop",     "Rook",
-               "Queen",  "Alfil",      "Dabbaba",     "Ferz",       "Wazir",
-               "Horse",  "Camel",      "Grasshopper", "Wildebeest", "General",
-               "Dragon", "Archbishop", "Chancellor",  "Amazon"};
+    PieceNames{"Pawn",       "Knight",  "King",        "Bishop",
+               "Rook",       "Queen",   "ShogiPawn",   "StoneGeneral",
+               "SidePawn",   "Alfil",   "Dabbaba",     "Ferz",
+               "Wazir",      "Lance",   "ShogiKnight", "Silver",
+               "Gold",       "Horse",   "Camel",       "Grasshopper",
+               "Wildebeest", "General", "Dragon",      "Archbishop",
+               "Chancellor", "Amazon"};
 
 enum class Variant {
     Chess,
