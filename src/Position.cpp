@@ -480,19 +480,19 @@ void Position<V>::beginZobrist() {
 
     for (std::size_t t = 0; t < Ruleset<V>::Types; ++t) {
         for (Bits<V> b = pieces[t] & sides[Black]; !b.empty();)
-            h ^= Zobrist::piece<V>(Black, t, b.popLeastSquare());
+            h ^= Zobrist::Piece<V>(Black, t, b.popLeastSquare());
         for (Bits<V> b = pieces[t] & sides[White]; !b.empty();)
-            h ^= Zobrist::piece<V>(White, t, b.popLeastSquare());
+            h ^= Zobrist::Piece<V>(White, t, b.popLeastSquare());
     }
 
-    h ^= Zobrist::turn() * toMove;
+    h ^= Zobrist::Turn() * toMove;
 
     if constexpr (Ruleset<V>::Castling)
-        h ^= Zobrist::castling(castles.castleRights[0]);
+        h ^= Zobrist::Castling(castles.castleRights[0]);
 
     if constexpr (Ruleset<V>::EnPassant) {
         if (enPassant[0] != Bits<V>::noSquare())
-            h ^= Zobrist::enPassant(enPassant[0] % Bits<V>::innerCols());
+            h ^= Zobrist::EnPassant(enPassant[0] % Bits<V>::innerCols());
     }
 
     hashes[0] = h;
@@ -541,7 +541,7 @@ void Position<V>::makeMove(const Move<V> &m) {
     ++clock;
 
     plays[clock] = m;
-    hashes[clock] = hashes[clock - 1] ^ Zobrist::turn();
+    hashes[clock] = hashes[clock - 1] ^ Zobrist::Turn();
 
     if (m.capturing()) {
         // An en-passant victim stands beside the pawn, not under it.
@@ -553,7 +553,7 @@ void Position<V>::makeMove(const Move<V> &m) {
 
         pieces[m.victim()].toggle(target);
         sides[enemy].toggle(target);
-        hashes[clock] ^= Zobrist::piece<V>(enemy, m.victim(), target);
+        hashes[clock] ^= Zobrist::Piece<V>(enemy, m.victim(), target);
     }
 
     sides[toMove].toggle(start);
@@ -561,19 +561,19 @@ void Position<V>::makeMove(const Move<V> &m) {
     pieces[moving].toggle(start);
     pieces[ending].toggle(end);
 
-    hashes[clock] ^= Zobrist::piece<V>(toMove, moving, start) ^
-                     Zobrist::piece<V>(toMove, ending, end);
+    hashes[clock] ^= Zobrist::Piece<V>(toMove, moving, start) ^
+                     Zobrist::Piece<V>(toMove, ending, end);
 
     if constexpr (Ruleset<V>::EnPassant) {
         // Whatever right the previous ply granted expires now, taken or not.
         if (const Square last = enPassant[clock - 1];
             last != Bits<V>::noSquare())
-            hashes[clock] ^= Zobrist::enPassant(last % stride);
+            hashes[clock] ^= Zobrist::EnPassant(last % stride);
 
         enPassant[clock] = Bits<V>::noSquare();
         if (m.doublePush()) {
             enPassant[clock] = end - stride + 2 * stride * toMove;
-            hashes[clock] ^= Zobrist::enPassant(end % stride);
+            hashes[clock] ^= Zobrist::EnPassant(end % stride);
         }
     }
 
@@ -594,9 +594,9 @@ void Position<V>::makeMove(const Move<V> &m) {
         if (const std::uint8_t change =
                 castles.rightsChange[start] | castles.rightsChange[end];
             change & rights) {
-            hashes[clock] ^= Zobrist::castling(rights);
+            hashes[clock] ^= Zobrist::Castling(rights);
             rights &= ~change;
-            hashes[clock] ^= Zobrist::castling(rights);
+            hashes[clock] ^= Zobrist::Castling(rights);
         }
 
         if (m.castling()) {
@@ -612,8 +612,8 @@ void Position<V>::makeMove(const Move<V> &m) {
             pieces[rook].toggle(rookFrom);
             pieces[rook].toggle(rookTo);
 
-            hashes[clock] ^= Zobrist::piece<V>(toMove, rook, rookFrom) ^
-                             Zobrist::piece<V>(toMove, rook, rookTo);
+            hashes[clock] ^= Zobrist::Piece<V>(toMove, rook, rookFrom) ^
+                             Zobrist::Piece<V>(toMove, rook, rookTo);
         }
     }
 
@@ -676,7 +676,7 @@ void Position<V>::passMove() {
     ++clock;
 
     plays[clock] = Move<V>::null();
-    hashes[clock] = hashes[clock - 1] ^ Zobrist::turn();
+    hashes[clock] = hashes[clock - 1] ^ Zobrist::Turn();
     halfMoves[clock] = halfMoves[clock - 1] + 1;
 
     if constexpr (Ruleset<V>::Castling)
@@ -685,7 +685,7 @@ void Position<V>::passMove() {
     if constexpr (Ruleset<V>::EnPassant) {
         if (const Square last = enPassant[clock - 1];
             last != Bits<V>::noSquare())
-            hashes[clock] ^= Zobrist::enPassant(last % Bits<V>::innerCols());
+            hashes[clock] ^= Zobrist::EnPassant(last % Bits<V>::innerCols());
         enPassant[clock] = Bits<V>::noSquare();
     }
 

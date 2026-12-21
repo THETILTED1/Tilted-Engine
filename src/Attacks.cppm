@@ -71,7 +71,7 @@ constexpr Bitboard<M, N> PieceAttacks(Square s, const Bitboard<M, N> &occ);
 inline constexpr std::array RookLike{Piece::Rook, Piece::Queen,
                                      Piece::Chancellor, Piece::Amazon};
 inline constexpr std::array BishopLike{Piece::Bishop, Piece::Queen,
-                                       Piece::Dragon, Piece::Archbishop,
+                                       Piece::ParadigmDragon, Piece::Archbishop,
                                        Piece::Amazon};
 inline constexpr std::array KnightLike{Piece::Knight,     Piece::Wildebeest,
                                        Piece::General,    Piece::Archbishop,
@@ -86,7 +86,8 @@ inline constexpr std::array DabbabaLike{Piece::Dabbaba};
 // Kept out of Shapes: pawns are color-dependent, and a horse's hobbled leg or a
 // grasshopper's hurdle sits beside the mover, so neither reverses.
 inline constexpr std::array PawnLike{Piece::Pawn};
-inline constexpr std::array HorseLike{Piece::Horse, Piece::Dragon};
+inline constexpr std::array HorseLike{Piece::XiangqiHorse,
+                                      Piece::ParadigmDragon};
 inline constexpr std::array GrasshopperLike{Piece::Grasshopper};
 
 inline constexpr std::array<std::span<const Piece>, 8> Shapes{

@@ -33,6 +33,9 @@ add_custom_target(unit_tests DEPENDS bitboard_test attacks_test position_test
                                      move_test)
 
 include(GoogleTest)
+# Discover at ctest time: CMake 4.4's post-build discovery shares one JSON file
+# between targets, so binaries built in parallel overwrite each other's lists.
+set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 gtest_discover_tests(bitboard_test)
 gtest_discover_tests(attacks_test)
 gtest_discover_tests(position_test)

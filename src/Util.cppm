@@ -46,4 +46,12 @@ export template <std::size_t N, typename F> constexpr void staticFor(F &&f) {
     }(std::make_index_sequence<N>{});
 }
 
+export template <typename F> consteval std::size_t maxOverVariants(F f) {
+    std::size_t max = 0;
+    staticFor<VARIANTS>([&]<std::size_t I>() {
+        max = std::max(max, f.template operator()<static_cast<Variant>(I)>());
+    });
+    return max;
+}
+
 } // namespace Tilted::Util

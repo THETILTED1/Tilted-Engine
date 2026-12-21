@@ -381,7 +381,7 @@ TEST(PositionTest, EmptyThenBeginZobristHasNoEnPassantTerm) {
     dirty(p);
     p.empty();
     p.beginZobrist();
-    EXPECT_EQ(p.hashes[0], Zobrist::castling(0))
+    EXPECT_EQ(p.hashes[0], Zobrist::Castling(0))
         << "castling(0) and nothing else";
 }
 
@@ -792,7 +792,7 @@ TEST(PositionTest, PassMoveHandsOverTheTurn) {
     EXPECT_EQ(p.clock, 1);
     EXPECT_EQ(p.pieces, pieces) << "a pass touches no piece";
     EXPECT_EQ(p.sides, sides);
-    EXPECT_EQ(p.thisHash(), before ^ Zobrist::turn()) << "only the turn flips";
+    EXPECT_EQ(p.thisHash(), before ^ Zobrist::Turn()) << "only the turn flips";
     EXPECT_EQ(p.sinceReset(), 1)
         << "a pass is reversible, so the clock runs on";
     EXPECT_EQ(p.lastPlayed().data, 0u) << "the null move";
@@ -809,13 +809,13 @@ TEST(PositionTest, PassMoveForfeitsEnPassantWhereItExists) {
     const Square ep = E::at(6, 4);
     const Square file = ep % Bits<Variant::Chess>::innerCols();
     p.enPassant[p.clock] = ep;
-    p.hashes[p.clock] ^= Zobrist::enPassant(file);
+    p.hashes[p.clock] ^= Zobrist::EnPassant(file);
     const Hash before = p.thisHash();
 
     p.passMove();
     EXPECT_EQ(p.thisPassant(), Bits<Variant::Chess>::noSquare());
     EXPECT_EQ(p.thisHash(),
-              before ^ Zobrist::turn() ^ Zobrist::enPassant(file));
+              before ^ Zobrist::Turn() ^ Zobrist::EnPassant(file));
 
     // Chaturanga has neither rule, so passing must compile without either
     // field.
@@ -823,7 +823,7 @@ TEST(PositionTest, PassMoveForfeitsEnPassantWhereItExists) {
     c.setStartPos();
     const Hash start = c.thisHash();
     c.passMove();
-    EXPECT_EQ(c.thisHash(), start ^ Zobrist::turn());
+    EXPECT_EQ(c.thisHash(), start ^ Zobrist::Turn());
     c.unpassMove();
     EXPECT_EQ(c.thisHash(), start);
     EXPECT_EQ(c.toMove, White);
@@ -1096,7 +1096,7 @@ TEST(PositionTest, InsufficientCountsMinors) {
 }
 
 // Shatranj bares the king, so a lone minor still wins there. Paradigm's B is
-// its Dragon, which is no minor.
+// its ParadigmDragon, which is no minor.
 TEST(PositionTest, InsufficientFollowsTheVariantsRules) {
     EXPECT_TRUE(
         drawnWith<Variant::Chaturanga>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
@@ -1234,7 +1234,7 @@ TEST(RulesetTest, DropsListWhatAPocketCanHold) {
     static_assert(Ruleset<Variant::Crazyhouse>::Drops ==
                   std::to_array({Pawn, Knight, Bishop, Rook, Queen}));
     static_assert(Ruleset<Variant::Tinyhouse>::Drops ==
-                  std::to_array({Pawn, Ferz, Wazir, Horse}));
+                  std::to_array({Pawn, Ferz, Wazir, XiangqiHorse}));
     static_assert(Ruleset<Variant::Setup>::Drops ==
                   std::to_array({Pawn, Knight, King, Bishop, Rook, Queen}));
     static_assert(Ruleset<Variant::Seirawan>::Drops ==

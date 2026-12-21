@@ -194,11 +194,11 @@ constexpr Bitboard<M, N> PieceAttacks(Square s, const Bitboard<M, N> &occ) {
         return CamelAttacks<M, N>(s);
     else if constexpr (P == Piece::Grasshopper)
         return GrasshopperAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::Horse)
+    else if constexpr (P == Piece::XiangqiHorse)
         return HorseAttacks<M, N>(s, occ);
     else if constexpr (P == Piece::Wildebeest)
         return KnightAttacks<M, N>(s) | CamelAttacks<M, N>(s);
-    else if constexpr (P == Piece::Dragon)
+    else if constexpr (P == Piece::ParadigmDragon)
         return BishopAttacks<M, N>(s, occ) | HorseAttacks<M, N>(s, occ);
     else if constexpr (P == Piece::General)
         return WazirAttacks<M, N>(s) | FerzAttacks<M, N>(s) |

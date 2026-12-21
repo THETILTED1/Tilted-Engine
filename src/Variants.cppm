@@ -244,7 +244,7 @@ template <> struct Rules<Variant::Chaturanga> : Defaults {
 
 template <> struct Rules<Variant::Paradigm> : Defaults {
     static constexpr auto pieces =
-        std::to_array({Pawn, Knight, King, Rook, Queen, Dragon});
+        std::to_array({Pawn, Knight, King, Rook, Queen, ParadigmDragon});
     static constexpr std::string_view Letters = "PNKRQB";
     static constexpr std::string_view Name = "paradigm";
     static constexpr std::string_view StartFen = StandardFen;
@@ -341,7 +341,7 @@ template <> struct Rules<Variant::Setup> : Defaults {
 
 template <> struct Rules<Variant::Tinyhouse> : Defaults {
     static constexpr auto pieces =
-        std::to_array({Pawn, King, Ferz, Wazir, Horse});
+        std::to_array({Pawn, King, Ferz, Wazir, XiangqiHorse});
     static constexpr std::string_view Letters = "PKFWU";
     static constexpr std::string_view Name = "tinyhouse";
     static constexpr Shape Dims{4, 4};

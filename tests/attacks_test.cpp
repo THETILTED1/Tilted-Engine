@@ -200,7 +200,8 @@ TYPED_TEST(AttacksTest, Grasshopper) {
 TYPED_TEST(AttacksTest, Dragon) {
     expectMatches<TypeParam>(
         [](Square s, const TypeParam &o) {
-            return Tilted::Attacks::PieceAttacks<Tilted::Piece::Dragon>(s, o);
+            return Tilted::Attacks::PieceAttacks<Tilted::Piece::ParadigmDragon>(
+                s, o);
         },
         dragonRef<TypeParam>);
 }
@@ -225,9 +226,9 @@ TYPED_TEST(AttacksTest, Dispatch) {
                       A::RookAttacks(s, occ));
             EXPECT_EQ((A::PieceAttacks<Piece::Queen>(s, occ)),
                       (A::BishopAttacks(s, occ) | A::RookAttacks(s, occ)));
-            EXPECT_EQ((A::PieceAttacks<Piece::Horse>(s, occ)),
+            EXPECT_EQ((A::PieceAttacks<Piece::XiangqiHorse>(s, occ)),
                       A::HorseAttacks(s, occ));
-            EXPECT_EQ((A::PieceAttacks<Piece::Dragon>(s, occ)),
+            EXPECT_EQ((A::PieceAttacks<Piece::ParadigmDragon>(s, occ)),
                       (A::BishopAttacks(s, occ) | A::HorseAttacks(s, occ)));
             EXPECT_EQ((A::PieceAttacks<Piece::Amazon>(s, occ)),
                       (A::BishopAttacks(s, occ) | A::RookAttacks(s, occ) |
