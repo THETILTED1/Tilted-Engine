@@ -13,8 +13,8 @@ template <Variant V> struct Property {
     // hurdle do not; a duck blocks the attack after the king steps into it.
     static constexpr bool LegalBulk =
         Ruleset<V>::Royal < 0 ||
-        (!hasAny<V>(Attacks::HorseLike) &&
-         !hasAny<V>(Attacks::GrasshopperLike) && !Ruleset<V>::Duck);
+        (!HasAny<V>(Attacks::XiangqiHorseLike) &&
+         !HasAny<V>(Attacks::GrasshopperLike) && !Ruleset<V>::Duck);
 };
 
 } // namespace Tilted

@@ -71,7 +71,7 @@ bool Position<V>::insufficient() const
     const Bits<V> royals = pieces[Ruleset<V>::Royal];
 
     constexpr auto minors = std::to_array({Piece::Knight, Piece::Bishop});
-    const Bits<V> minor = anyOf(minors);
+    const Bits<V> minor = anyOf<minors>();
 
     // Rule 2 spares nothing: a bared king loses at Shatranj and a check wins at
     // three-check, so KN and KB keep their winning chances there.
@@ -87,28 +87,28 @@ Bits<V> Position<V>::isAttacked(const Square &s, const Color &c) const {
     const Bits<V> occ = occupied(), army = sides[c];
     Bits<V> attackers{};
 
-    Util::staticFor<Attacks::Shapes.size()>([&]<std::size_t I>() {
-        constexpr auto shape = Attacks::Shapes[I];
-        if constexpr (hasAny<V>(shape))
-            attackers |=
-                Attacks::PieceAttacks<shape[0]>(s, occ) & anyOf(shape) & army;
-    });
+    // A piece on t attacks s just when the other side's on s would attack t.
+    Util::StaticFor<std::tuple_size_v<decltype(Attacks::Shapes)>>(
+        [&]<std::size_t I>() {
+            constexpr auto shape = std::get<I>(Attacks::Shapes);
+            if constexpr (HasAny<V>(shape))
+                attackers |= Attacks::PieceAttacks<shape[0]>(
+                                 static_cast<Color>(!c), s, occ) &
+                             anyOf<shape>() & army;
+        });
 
-    if constexpr (hasAny<V>(Attacks::PawnLike))
-        attackers |= Attacks::PawnAttacks<M, N>(static_cast<Color>(!c), s) &
-                     anyOf(Attacks::PawnLike) & army;
-
-    if constexpr (hasAny<V>(Attacks::HorseLike))
-        for (Bits<V> b = anyOf(Attacks::HorseLike) & army &
+    if constexpr (HasAny<V>(Attacks::XiangqiHorseLike))
+        for (Bits<V> b = anyOf<Attacks::XiangqiHorseLike>() & army &
                          Attacks::KnightAttacks<M, N>(s);
              !b.empty();) {
             const Square from = b.popLeastSquare();
-            if (Attacks::HorseAttacks(from, occ).test(s))
+            if (Attacks::XiangqiHorseAttacks(from, occ).test(s))
                 attackers |= Bits<V>::squareToBitboard(from);
         }
 
-    if constexpr (hasAny<V>(Attacks::GrasshopperLike))
-        for (Bits<V> b = anyOf(Attacks::GrasshopperLike) & army; !b.empty();) {
+    if constexpr (HasAny<V>(Attacks::GrasshopperLike))
+        for (Bits<V> b = anyOf<Attacks::GrasshopperLike>() & army;
+             !b.empty();) {
             const Square from = b.popLeastSquare();
             if (Attacks::GrasshopperAttacks(from, occ).test(s))
                 attackers |= Bits<V>::squareToBitboard(from);
@@ -143,9 +143,9 @@ Bits<V> Position<V>::isChecked(const Color &c) const
 template <Variant V>
     requires(Ruleset<V>::Supported)
 bool Position<V>::onlyPawns() const
-    requires(indexOf(Ruleset<V>::pieces, Piece::Pawn) >= 0)
+    requires(IndexOf(Ruleset<V>::pieces, Piece::Pawn) >= 0)
 {
-    Bits<V> spared = pieces[indexOf(Ruleset<V>::pieces, Piece::Pawn)];
+    Bits<V> spared = pieces[IndexOf(Ruleset<V>::pieces, Piece::Pawn)];
     if constexpr (Ruleset<V>::Royal >= 0)
         spared |= pieces[Ruleset<V>::Royal];
     return (occupied() & ~spared).empty();
@@ -239,7 +239,7 @@ void Position<V>::readFen(std::string_view fen) {
 
     const std::string_view rights = next();
     if constexpr (Ruleset<V>::Castling) {
-        constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
+        constexpr int rook = IndexOf(Ruleset<V>::pieces, Piece::Rook);
         std::array<Square, 2> kings, kingRooks, queenRooks;
         kings.fill(Bits<V>::noSquare());
         kingRooks = queenRooks = kings;
@@ -287,7 +287,7 @@ void Position<V>::readFen(std::string_view fen) {
 
     const std::string_view passed = next();
     if constexpr (Ruleset<V>::EnPassant) {
-        constexpr int pawn = indexOf(Ruleset<V>::pieces, Piece::Pawn);
+        constexpr int pawn = IndexOf(Ruleset<V>::pieces, Piece::Pawn);
         const Square s = Bits<V>::algebraicToSquare(passed);
         // The pawn that jumped stands one step past the square it skipped;
         // off the board, the unsigned step wraps and fails the bound.
@@ -382,7 +382,7 @@ Square Position<V>::castlingRook(const Color &c, bool kingside,
                                  Square king) const
     requires(Ruleset<V>::Castling)
 {
-    constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
+    constexpr int rook = IndexOf(Ruleset<V>::pieces, Piece::Rook);
     const Square home =
         (kingside ? Castles<V>::kingSide : Castles<V>::queenSide)[c].rookHome;
     const Bits<V> run =
@@ -447,13 +447,13 @@ template <Variant V>
     requires(Ruleset<V>::Supported)
 void Position<V>::print() {
     const std::array<std::string, 2> sideNames{"Black", "White"};
-    printBoards(std::cout, sides, sideNames);
+    PrintBoards(std::cout, sides, sideNames);
 
     std::array<std::string, Ruleset<V>::Types> typeNames;
     for (std::size_t t = 0; t < Ruleset<V>::Types; ++t)
         typeNames[t] =
             PieceNames[static_cast<std::size_t>(Ruleset<V>::pieces[t])];
-    printBoards(std::cout, pieces, typeNames);
+    PrintBoards(std::cout, pieces, typeNames);
 
     const Move<V> last = lastPlayed();
     std::cout << "toMove     " << sideNames[toMove] << '\n'
@@ -578,15 +578,15 @@ void Position<V>::makeMove(const Move<V> &m) {
     }
 
     bool reset = m.capturing();
-    constexpr int pawn = indexOf(Ruleset<V>::pieces, Piece::Pawn);
+    constexpr int pawn = IndexOf(Ruleset<V>::pieces, Piece::Pawn);
     if constexpr (pawn >= 0)
         reset |= moving == pawn;
     halfMoves[clock] = reset ? 0 : halfMoves[clock - 1] + 1;
 
     if constexpr (Ruleset<V>::Castling) {
-        static_assert(indexOf(Ruleset<V>::pieces, Piece::Rook) >= 0,
+        static_assert(IndexOf(Ruleset<V>::pieces, Piece::Rook) >= 0,
                       "castling needs a rook");
-        constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
+        constexpr int rook = IndexOf(Ruleset<V>::pieces, Piece::Rook);
 
         std::uint8_t &rights = castles.castleRights[clock];
         rights = castles.castleRights[clock - 1];
@@ -650,7 +650,7 @@ void Position<V>::unmakeMove() {
 
     if constexpr (Ruleset<V>::Castling)
         if (m.castling()) {
-            constexpr int rook = indexOf(Ruleset<V>::pieces, Piece::Rook);
+            constexpr int rook = IndexOf(Ruleset<V>::pieces, Piece::Rook);
 
             const bool kingside = end == Castles<V>::kingSide[toMove].kingTo;
             const Square rookFrom = kingside ? castles.kingRookFrom[toMove]

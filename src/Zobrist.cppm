@@ -9,14 +9,14 @@ namespace Tilted::Zobrist {
 
 constexpr Hash SEED = 0xD1B54A32D192ED03;
 
-constexpr std::size_t MAX_KEYS = Util::maxOverVariants(
+constexpr std::size_t MAX_KEYS = Util::MaxOverVariants(
     []<Variant V>() { return Ruleset<V>::Types * Bits<V>::noSquare(); });
 constexpr std::size_t MAX_DROP_TYPES =
-    Util::maxOverVariants([]<Variant V>() { return Ruleset<V>::Drops.size(); });
+    Util::MaxOverVariants([]<Variant V>() { return Ruleset<V>::Drops.size(); });
 constexpr std::size_t MAX_FILES =
-    Util::maxOverVariants([]<Variant V>() { return Bits<V>::cols(); });
+    Util::MaxOverVariants([]<Variant V>() { return Bits<V>::cols(); });
 constexpr std::size_t MAX_SQUARES =
-    Util::maxOverVariants([]<Variant V>() { return Bits<V>::noSquare(); });
+    Util::MaxOverVariants([]<Variant V>() { return Bits<V>::noSquare(); });
 
 constexpr auto pieceKeys = [] {
     std::array<std::array<Hash, MAX_KEYS>, 2> table{};

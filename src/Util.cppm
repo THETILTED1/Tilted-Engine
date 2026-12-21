@@ -40,15 +40,15 @@ using Conditional = std::conditional_t<On, T, Empty<T>>;
 
 // Runs f.operator()<I>() for I = 0..N-1 in order: a loop whose index can be a
 // template argument.
-export template <std::size_t N, typename F> constexpr void staticFor(F &&f) {
+export template <std::size_t N, typename F> constexpr void StaticFor(F &&f) {
     [&]<std::size_t... I>(std::index_sequence<I...>) {
         (f.template operator()<I>(), ...);
     }(std::make_index_sequence<N>{});
 }
 
-export template <typename F> consteval std::size_t maxOverVariants(F f) {
+export template <typename F> consteval std::size_t MaxOverVariants(F f) {
     std::size_t max = 0;
-    staticFor<VARIANTS>([&]<std::size_t I>() {
+    StaticFor<VARIANTS>([&]<std::size_t I>() {
         max = std::max(max, f.template operator()<static_cast<Variant>(I)>());
     });
     return max;

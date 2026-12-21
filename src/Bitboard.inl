@@ -544,7 +544,7 @@ std::ostream &operator<<(std::ostream &os, const Bitboard<M, N> &board) {
 template <std::size_t M, std::size_t N, std::size_t K>
     requires(N <= 64)
 std::ostream &
-printBoards(std::ostream &os, const std::array<Bitboard<M, N>, K> &boards,
+PrintBoards(std::ostream &os, const std::array<Bitboard<M, N>, K> &boards,
             std::span<const std::string> labels, std::size_t perLine) {
     std::size_t width = N;
     for (const std::string &l : labels)

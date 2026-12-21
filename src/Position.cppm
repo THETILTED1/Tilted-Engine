@@ -102,12 +102,14 @@ class Position {
     }
     Bits<V> any(const int &type) const { return pieces[type]; }
 
-    // Union over whichever of `ps` this variant actually has.
-    Bits<V> anyOf(std::span<const Piece> ps) const {
+    // Union over every slot holding one of Ps, chosen at compile time; a type
+    // in two slots (Behind the Mirror's kings) counts in both.
+    template <auto Ps> Bits<V> anyOf() const {
         Bits<V> result{};
-        for (Piece p : ps)
-            if (const int x = indexOf(Ruleset<V>::pieces, p); x >= 0)
-                result |= pieces[x];
+        Util::StaticFor<Ruleset<V>::Types>([&]<std::size_t T>() {
+            if constexpr (std::ranges::contains(Ps, Ruleset<V>::pieces[T]))
+                result |= pieces[T];
+        });
         return result;
     }
     Bits<V> side(const Color &c) const { return sides[c]; }
@@ -163,7 +165,7 @@ class Position {
     }
 
     bool onlyPawns() const
-        requires(indexOf(Ruleset<V>::pieces, Piece::Pawn) >= 0);
+        requires(IndexOf(Ruleset<V>::pieces, Piece::Pawn) >= 0);
 };
 
 } // namespace Tilted

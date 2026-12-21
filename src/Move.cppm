@@ -50,7 +50,7 @@ template <Variant V> class Move {
 
     static_assert(extraOffset + extraWidth <= 8 * sizeof(std::uint32_t));
 
-    static constexpr int pawn = indexOf(Ruleset<V>::pieces, Piece::Pawn);
+    static constexpr int pawn = IndexOf(Ruleset<V>::pieces, Piece::Pawn);
 
     constexpr std::uint32_t substring(std::size_t offset,
                                       std::size_t width) const {

@@ -21,7 +21,7 @@ using Tilted::Black;
 using Tilted::Castles;
 using Tilted::Color;
 using Tilted::Hash;
-using Tilted::indexOf;
+using Tilted::IndexOf;
 using Tilted::MAX_HISTORY_LEN;
 using Tilted::Move;
 using Tilted::Piece;
@@ -37,7 +37,7 @@ template <Variant V> struct Dests {
     std::string kingKing, kingRook, kingQueen, queenRook;
 };
 
-template <Variant V> Dests<V> destsOf(Color c) {
+template <Variant V> Dests<V> DestsOf(Color c) {
     return {Bits<V>::squareToAlgebraic(Castles<V>::kingSide[c].kingTo),
             Bits<V>::squareToAlgebraic(Castles<V>::kingSide[c].rookTo),
             Bits<V>::squareToAlgebraic(Castles<V>::queenSide[c].kingTo),
@@ -47,9 +47,9 @@ template <Variant V> Dests<V> destsOf(Color c) {
 // Castling destinations for a variant, given the back rank each color castles
 // on.
 template <Variant V>
-void expectDests(const Dests<V> &white, const Dests<V> &black) {
+void ExpectDests(const Dests<V> &white, const Dests<V> &black) {
     static_assert(Ruleset<V>::Castling, "variant does not castle");
-    const Dests<V> gotWhite = destsOf<V>(White), gotBlack = destsOf<V>(Black);
+    const Dests<V> gotWhite = DestsOf<V>(White), gotBlack = DestsOf<V>(Black);
 
     EXPECT_EQ(gotWhite.kingKing, white.kingKing);
     EXPECT_EQ(gotWhite.kingRook, white.kingRook);
@@ -63,33 +63,33 @@ void expectDests(const Dests<V> &white, const Dests<V> &black) {
 }
 
 // Every 8x8 variant that castles shares standard chess geometry.
-template <Variant V> void expectStandard() {
-    expectDests<V>({"g1", "f1", "c1", "d1"}, {"g8", "f8", "c8", "d8"});
+template <Variant V> void ExpectStandard() {
+    ExpectDests<V>({"g1", "f1", "c1", "d1"}, {"g8", "f8", "c8", "d8"});
 }
 
 TEST(CastlesTest, StandardBoards) {
-    expectStandard<Variant::Chess>();
-    expectStandard<Variant::Atomic>();
-    expectStandard<Variant::ThreeCheck>();
-    expectStandard<Variant::Horde>();
-    expectStandard<Variant::KingOfTheHill>();
-    expectStandard<Variant::Paradigm>();
-    expectStandard<Variant::Crazyhouse>();
-    expectStandard<Variant::Seirawan>();
-    expectStandard<Variant::Petrified>();
-    expectStandard<Variant::Spell>();
-    expectStandard<Variant::Duck>();
+    ExpectStandard<Variant::Chess>();
+    ExpectStandard<Variant::Atomic>();
+    ExpectStandard<Variant::ThreeCheck>();
+    ExpectStandard<Variant::Horde>();
+    ExpectStandard<Variant::KingOfTheHill>();
+    ExpectStandard<Variant::Paradigm>();
+    ExpectStandard<Variant::Crazyhouse>();
+    ExpectStandard<Variant::Seirawan>();
+    ExpectStandard<Variant::Petrified>();
+    ExpectStandard<Variant::Spell>();
+    ExpectStandard<Variant::Duck>();
 }
 
 // Gothic is 10 files wide, so king-side shifts out to the i/h files.
 TEST(CastlesTest, Gothic) {
-    expectDests<Variant::Gothic>({"i1", "h1", "c1", "d1"},
+    ExpectDests<Variant::Gothic>({"i1", "h1", "c1", "d1"},
                                  {"i8", "h8", "c8", "d8"});
 }
 
 // XXL is 14 wide: "3rd from left, 2nd from right" puts the king on c1 and m1.
 TEST(CastlesTest, XXL) {
-    expectDests<Variant::XXL>({"m1", "l1", "c1", "d1"},
+    ExpectDests<Variant::XXL>({"m1", "l1", "c1", "d1"},
                               {"m14", "l14", "c14", "d14"});
 }
 
@@ -97,7 +97,7 @@ TEST(CastlesTest, XXL) {
 // the rooks nearest them, and Black's k goes toward the a-file.
 TEST(CastlesTest, BehindTheMirror) {
     using V = Variant;
-    expectDests<V::BehindTheMirror>({"m4", "l4", "j4", "k4"},
+    ExpectDests<V::BehindTheMirror>({"m4", "l4", "j4", "k4"},
                                     {"b11", "c11", "e11", "d11"});
 
     using C = Castles<V::BehindTheMirror>;
@@ -109,7 +109,7 @@ TEST(CastlesTest, BehindTheMirror) {
 }
 
 // Structural invariants that must hold whatever the board width.
-template <Variant V> void expectWellFormed() {
+template <Variant V> void ExpectWellFormed() {
     using C = Castles<V>;
 
     for (Color c : {Black, White}) {
@@ -136,11 +136,11 @@ template <Variant V> void expectWellFormed() {
 }
 
 TEST(CastlesTest, WellFormed) {
-    expectWellFormed<Variant::Chess>();
-    expectWellFormed<Variant::Gothic>();
-    expectWellFormed<Variant::XXL>();
-    expectWellFormed<Variant::Crazyhouse>();
-    expectWellFormed<Variant::Duck>();
+    ExpectWellFormed<Variant::Chess>();
+    ExpectWellFormed<Variant::Gothic>();
+    ExpectWellFormed<Variant::XXL>();
+    ExpectWellFormed<Variant::Crazyhouse>();
+    ExpectWellFormed<Variant::Duck>();
 }
 
 // rights() must agree with the q k Q K layout that castleString spells: each
@@ -192,8 +192,8 @@ TEST(CastlesTest, RightsChangeSpansBoard) {
 // failure.
 TEST(PositionTest, PieceAtReportsTheDenseTypeIndex) {
     Position<Variant::Chess> p{};
-    constexpr int PAWN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
-    constexpr int KING = indexOf(Ruleset<Variant::Chess>::pieces, Piece::King);
+    constexpr int PAWN = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
+    constexpr int KING = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::King);
 
     EXPECT_EQ(p.pieceAt(48), -1) << "empty board reports no piece";
 
@@ -206,7 +206,7 @@ TEST(PositionTest, PieceAtReportsTheDenseTypeIndex) {
 
 // One call per explicit instantiation, so a variant left out of the
 // implementation unit fails to link rather than going unnoticed.
-template <Variant V> void expectSupportedLinks() {
+template <Variant V> void ExpectSupportedLinks() {
     Position<V> p{};
     EXPECT_EQ(p.pieceAt(0), -1);
     p.pieces[0].toggle(0);
@@ -219,21 +219,21 @@ template <Variant V> void expectSupportedLinks() {
 }
 
 TEST(PositionTest, EverySupportedVariantInstantiatesAndLinks) {
-    expectSupportedLinks<Variant::Chess>();
-    expectSupportedLinks<Variant::Antichess>();
-    expectSupportedLinks<Variant::Horde>();
-    expectSupportedLinks<Variant::KingOfTheHill>();
-    expectSupportedLinks<Variant::Chaturanga>();
-    expectSupportedLinks<Variant::Paradigm>();
-    expectSupportedLinks<Variant::XXL>();
-    expectSupportedLinks<Variant::Gothic>();
+    ExpectSupportedLinks<Variant::Chess>();
+    ExpectSupportedLinks<Variant::Antichess>();
+    ExpectSupportedLinks<Variant::Horde>();
+    ExpectSupportedLinks<Variant::KingOfTheHill>();
+    ExpectSupportedLinks<Variant::Chaturanga>();
+    ExpectSupportedLinks<Variant::Paradigm>();
+    ExpectSupportedLinks<Variant::XXL>();
+    ExpectSupportedLinks<Variant::Gothic>();
 }
 
 // The type-vs-color split: any() ignores color, those() intersects, occupied()
 // unions the two sides.
 TEST(PositionTest, BoardAccessorsPartitionByColor) {
     Position<Variant::Chess> p{};
-    constexpr int PAWN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
+    constexpr int PAWN = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
 
     for (Square s : {48, 49}) {
         p.pieces[PAWN].toggle(s);
@@ -258,7 +258,7 @@ TEST(PositionTest, BoardAccessorsPartitionByColor) {
     EXPECT_EQ(cp.pieceAt(48), PAWN);
 }
 
-template <Variant V> bool onlyPawnsIn(const std::string &fen) {
+template <Variant V> bool OnlyPawnsIn(const std::string &fen) {
     Position<V> p{};
     p.readFen(fen);
     return p.onlyPawns();
@@ -266,25 +266,25 @@ template <Variant V> bool onlyPawnsIn(const std::string &fen) {
 
 TEST(PositionTest, OnlyPawnsCountsPawnsAndRoyals) {
     constexpr Variant Chess = Variant::Chess;
-    EXPECT_TRUE(onlyPawnsIn<Chess>("8/8/8/8/8/8/8/8 w - - 0 1")) << "empty";
-    EXPECT_TRUE(onlyPawnsIn<Chess>("8/p7/8/8/8/8/P7/8 w - - 0 1"));
-    EXPECT_TRUE(onlyPawnsIn<Chess>("4k3/p7/8/8/8/8/P7/4K3 w - - 0 1"))
+    EXPECT_TRUE(OnlyPawnsIn<Chess>("8/8/8/8/8/8/8/8 w - - 0 1")) << "empty";
+    EXPECT_TRUE(OnlyPawnsIn<Chess>("8/p7/8/8/8/8/P7/8 w - - 0 1"));
+    EXPECT_TRUE(OnlyPawnsIn<Chess>("4k3/p7/8/8/8/8/P7/4K3 w - - 0 1"))
         << "kings are royal in Chess";
 
-    EXPECT_FALSE(onlyPawnsIn<Chess>("4k3/p7/8/8/8/8/P7/1N2K3 w - - 0 1"));
-    EXPECT_FALSE(onlyPawnsIn<Chess>("r3k3/p7/8/8/8/8/P7/4K3 w - - 0 1"))
+    EXPECT_FALSE(OnlyPawnsIn<Chess>("4k3/p7/8/8/8/8/P7/1N2K3 w - - 0 1"));
+    EXPECT_FALSE(OnlyPawnsIn<Chess>("r3k3/p7/8/8/8/8/P7/4K3 w - - 0 1"))
         << "either color's non-pawn counts";
 }
 
 // Antichess has kings but Royal is -1, so a king is ordinary material there.
 TEST(PositionTest, OnlyPawnsIgnoresNonRoyalKings) {
     static_assert(Ruleset<Variant::Antichess>::Royal < 0);
-    static_assert(indexOf(Ruleset<Variant::Antichess>::pieces, Piece::King) >=
+    static_assert(IndexOf(Ruleset<Variant::Antichess>::pieces, Piece::King) >=
                   0);
 
     constexpr Variant Anti = Variant::Antichess;
-    EXPECT_TRUE(onlyPawnsIn<Anti>("8/8/8/8/8/8/P7/8 w - - 0 1"));
-    EXPECT_FALSE(onlyPawnsIn<Anti>("8/8/8/8/8/8/P7/4K3 w - - 0 1"))
+    EXPECT_TRUE(OnlyPawnsIn<Anti>("8/8/8/8/8/8/P7/8 w - - 0 1"));
+    EXPECT_FALSE(OnlyPawnsIn<Anti>("8/8/8/8/8/8/P7/4K3 w - - 0 1"))
         << "no royal piece, so the king is just material";
 }
 
@@ -292,24 +292,24 @@ TEST(PositionTest, OnlyPawnsIgnoresNonRoyalKings) {
 // complement in onlyPawns must not pick up padding bits.
 TEST(PositionTest, OnlyPawnsOnPaddedBoards) {
     constexpr Variant Goth = Variant::Gothic;
-    EXPECT_TRUE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/10 w - - 0 1"));
-    EXPECT_TRUE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/1P8 w - - 0 1"));
-    EXPECT_FALSE(onlyPawnsIn<Goth>("10/10/10/10/10/10/10/1PC7 w - - 0 1"));
+    EXPECT_TRUE(OnlyPawnsIn<Goth>("10/10/10/10/10/10/10/10 w - - 0 1"));
+    EXPECT_TRUE(OnlyPawnsIn<Goth>("10/10/10/10/10/10/10/1P8 w - - 0 1"));
+    EXPECT_FALSE(OnlyPawnsIn<Goth>("10/10/10/10/10/10/10/1PC7 w - - 0 1"));
 
     const std::string bare = "14/14/14/14/14/14/14/14/14/14/14/14/14";
-    EXPECT_TRUE(onlyPawnsIn<Variant::XXL>("14/" + bare + " w - - 0 1"));
-    EXPECT_FALSE(onlyPawnsIn<Variant::XXL>("5a8/" + bare + " w - - 0 1"));
+    EXPECT_TRUE(OnlyPawnsIn<Variant::XXL>("14/" + bare + " w - - 0 1"));
+    EXPECT_FALSE(OnlyPawnsIn<Variant::XXL>("5a8/" + bare + " w - - 0 1"));
 }
 
 // Horde's pawn side has no king at all; the predicate is still whole-board.
 TEST(PositionTest, OnlyPawnsHandlesKinglessSide) {
     constexpr Variant Horde = Variant::Horde;
-    EXPECT_TRUE(onlyPawnsIn<Horde>("4k3/8/8/8/8/PPP5/8/8 w - - 0 1"));
-    EXPECT_FALSE(onlyPawnsIn<Horde>("3qk3/8/8/8/8/PPP5/8/8 w - - 0 1"));
+    EXPECT_TRUE(OnlyPawnsIn<Horde>("4k3/8/8/8/8/PPP5/8/8 w - - 0 1"));
+    EXPECT_FALSE(OnlyPawnsIn<Horde>("3qk3/8/8/8/8/PPP5/8/8 w - - 0 1"));
 }
 
 // Fill every member with something non-zero so empty() has work to do.
-template <Variant V> void dirty(Position<V> &p) {
+template <Variant V> void Dirty(Position<V> &p) {
     p.toMove = White;
     p.clock = 7;
     for (std::size_t t = 0; t < Ruleset<V>::Types; ++t)
@@ -326,7 +326,7 @@ template <Variant V> void dirty(Position<V> &p) {
 
 TEST(PositionTest, EmptyClearsEveryMember) {
     Position<Variant::Chess> p{};
-    dirty(p);
+    Dirty(p);
     p.empty();
 
     for (const auto &b : p.pieces)
@@ -346,7 +346,7 @@ TEST(PositionTest, EmptyClearsEveryMember) {
 // enPassant would read as a real target on a8.
 TEST(PositionTest, EmptyUsesNoSquareForEnPassant) {
     Position<Variant::Chess> p{};
-    dirty(p);
+    Dirty(p);
     p.empty();
 
     EXPECT_EQ(Bits<Variant::Chess>::noSquare(), 64u);
@@ -365,20 +365,20 @@ TEST(PositionTest, EmptyUsesNoSquareForEnPassant) {
 // leaking in would show up as an exact mismatch.
 TEST(PositionTest, EmptyThenBeginZobristHasNoEnPassantTerm) {
     Position<Variant::Antichess> a{}; // en passant, no castling
-    dirty(a);
+    Dirty(a);
     a.empty();
     a.beginZobrist();
     EXPECT_EQ(a.hashes[0], 0u)
         << "no pieces, Black to move, no castling rights";
 
     Position<Variant::Chaturanga> c{}; // neither
-    dirty(c);
+    Dirty(c);
     c.empty();
     c.beginZobrist();
     EXPECT_EQ(c.hashes[0], 0u);
 
     Position<Variant::Chess> p{}; // both
-    dirty(p);
+    Dirty(p);
     p.empty();
     p.beginZobrist();
     EXPECT_EQ(p.hashes[0], Zobrist::Castling(0))
@@ -387,7 +387,7 @@ TEST(PositionTest, EmptyThenBeginZobristHasNoEnPassantTerm) {
 
 TEST(PositionTest, EmptyIsIdempotentAcrossVariants) {
     Position<Variant::Gothic> a{}, b{};
-    dirty(a);
+    Dirty(a);
     a.empty();
     a.empty();
     b.empty();
@@ -397,7 +397,7 @@ TEST(PositionTest, EmptyIsIdempotentAcrossVariants) {
     EXPECT_TRUE(a.occupied().empty());
 
     Position<Variant::XXL> x{};
-    dirty(x);
+    Dirty(x);
     x.empty();
     EXPECT_TRUE(x.occupied().empty());
     EXPECT_EQ(x.enPassant[0], Bits<Variant::XXL>::noSquare());
@@ -428,7 +428,7 @@ template <Variant V> struct Enc {
     }
 
     static constexpr int index(Piece p) {
-        return indexOf(Ruleset<V>::pieces, p);
+        return IndexOf(Ruleset<V>::pieces, p);
     }
 };
 
@@ -437,7 +437,7 @@ using E = Enc<Variant::Chess>;
 // Seeds a hash history by hand: ply i holds hs[i], the halfmove clock counts up
 // from a reset at ply 0, and clock sits on the last ply.
 template <Variant V>
-void history(Position<V> &p, std::initializer_list<Hash> hs) {
+void History(Position<V> &p, std::initializer_list<Hash> hs) {
     p.empty();
     int i = 0;
     for (Hash h : hs) {
@@ -451,7 +451,7 @@ void history(Position<V> &p, std::initializer_list<Hash> hs) {
 // beginZobrist() rebuilds a hash from the boards alone and works off ply 0,
 // hence the copy down. Any key an incremental update forgot shows as a
 // mismatch.
-template <Variant V> Hash scratchHash(const Position<V> &p) {
+template <Variant V> Hash ScratchHash(const Position<V> &p) {
     Position<V> fresh{};
     fresh.empty();
     fresh.pieces = p.pieces;
@@ -467,7 +467,7 @@ template <Variant V> Hash scratchHash(const Position<V> &p) {
 
 // Holds whatever a move did: the two sides partition the occupancy, no square
 // carries two types, and the hash still agrees with the boards.
-template <Variant V> void expectConsistent(const Position<V> &p) {
+template <Variant V> void ExpectConsistent(const Position<V> &p) {
     Bits<V> union_{};
     for (const Bits<V> &b : p.pieces) {
         EXPECT_TRUE((union_ & b).empty()) << "a square holds two types";
@@ -475,10 +475,10 @@ template <Variant V> void expectConsistent(const Position<V> &p) {
     }
     EXPECT_TRUE((p.sides[Black] & p.sides[White]).empty()) << "and two colors";
     EXPECT_EQ(union_, p.occupied()) << "sides and types disagree";
-    EXPECT_EQ(p.thisHash(), scratchHash(p)) << "hash drifted from the boards";
+    EXPECT_EQ(p.thisHash(), ScratchHash(p)) << "hash drifted from the boards";
 }
 
-template <Variant V> void expectRoundTrip(Position<V> &p, const Move<V> &m) {
+template <Variant V> void ExpectRoundTrip(Position<V> &p, const Move<V> &m) {
     const auto pieces = p.pieces;
     const auto sides = p.sides;
     const Color toMove = p.toMove;
@@ -489,7 +489,7 @@ template <Variant V> void expectRoundTrip(Position<V> &p, const Move<V> &m) {
         passant = p.thisPassant();
 
     p.makeMove(m);
-    expectConsistent(p);
+    ExpectConsistent(p);
     p.unmakeMove();
 
     EXPECT_EQ(p.pieces, pieces);
@@ -502,7 +502,7 @@ template <Variant V> void expectRoundTrip(Position<V> &p, const Move<V> &m) {
         EXPECT_EQ(p.thisPassant(), passant);
 }
 
-template <Variant V> bool drawnWith(const std::string &fen) {
+template <Variant V> bool DrawnWith(const std::string &fen) {
     Position<V> p{};
     p.readFen(fen);
     return p.insufficient();
@@ -534,7 +534,7 @@ TEST(PositionTest, ReadFenParsesTheBoardAndTheCounters) {
     EXPECT_EQ(p.toMove, Black);
     EXPECT_EQ(p.thisPassant(), E::at(3, 5)) << "f3";
     EXPECT_EQ(p.sinceReset(), 7);
-    expectConsistent(p);
+    ExpectConsistent(p);
 }
 
 // Shredder spells the rooks' files, so a shuffled rank needs no corner guess.
@@ -557,7 +557,7 @@ TEST(PositionTest, ReadFenReadsShredderCastling) {
     EXPECT_EQ(p.castles.queenOccMask[White], sq(1, 2)) << "only c1 must clear";
     EXPECT_EQ(p.castles.kingSafeMask[White], sq(1, 4) | sq(1, 5) | sq(1, 6));
     EXPECT_EQ(p.castles.queenSafeMask[White], sq(1, 2) | sq(1, 3) | sq(1, 4));
-    expectConsistent(p);
+    ExpectConsistent(p);
 
     Position<Variant::Chess> x{};
     x.readFen("bqnrkrnb/pppppppp/8/8/8/8/PPPPPPPP/BQNRKRNB w KQkq - 0 1");
@@ -573,7 +573,7 @@ TEST(PositionTest, ReadFenPlacesOnlyWhatFitsTheBoard) {
     p.readFen("4k3/8/8/8/8/8/8/A3K3 w - - 0 1");
     EXPECT_EQ(p.pieceAt(E::at(1, 0)), -1) << "a1";
     EXPECT_EQ(p.pieceAt(E::at(1, 4)), E::index(Piece::King)) << "e1";
-    expectConsistent(p);
+    ExpectConsistent(p);
 
     p.readFen("4k3/8/8/8/8/8/8/4K3Q/Q7 w - - 0 1");
     EXPECT_EQ(p.occupied().count(), 2u) << "a ninth file and a ninth rank";
@@ -581,7 +581,7 @@ TEST(PositionTest, ReadFenPlacesOnlyWhatFitsTheBoard) {
     p.readFen("4k3/8/8/8/8/8/8/Q~3K3 w - - 0 1");
     EXPECT_EQ(p.pieceAt(E::at(1, 4)), E::index(Piece::King))
         << "a mark takes no square";
-    expectConsistent(p);
+    ExpectConsistent(p);
 }
 
 // What the board doesn't back up is dropped; a missing field is its default.
@@ -615,7 +615,7 @@ TEST(PositionTest, ReadFenHandlesWideBoards) {
         << "j8, the last file";
     EXPECT_EQ(p.pieceAt(G::at(1, 6)), G::index(Piece::Archbishop))
         << "Gothic's A, where Seirawan writes H";
-    expectConsistent(p);
+    ExpectConsistent(p);
 }
 
 TEST(PositionTest, MakeFenRoundTripsWithReadFen) {
@@ -740,30 +740,30 @@ TEST(PositionTest, MoveEncoderMatchesMoveItself) {
 
 TEST(PositionTest, RepetitionsCountsToTheThreefold) {
     Position<Variant::Chess> p{};
-    history(p, {0xA});
+    History(p, {0xA});
     EXPECT_EQ(p.repetitions(), 1) << "nothing to repeat yet";
 
-    history(p, {0xA, 0xB, 0xC, 0xB, 0xA});
+    History(p, {0xA, 0xB, 0xC, 0xB, 0xA});
     EXPECT_EQ(p.repetitions(), 2) << "a twofold is not the draw";
 
-    history(p, {0xA, 0xB, 0xA, 0xB, 0xA});
+    History(p, {0xA, 0xB, 0xA, 0xB, 0xA});
     EXPECT_EQ(p.repetitions(), 3);
 }
 
 TEST(PositionTest, RepetitionsBoundsTheWalk) {
     Position<Variant::Chess> twos{};
-    history(twos, {0xA, 0xB, 0xC});
+    History(twos, {0xA, 0xB, 0xC});
     twos.hashes[twos.clock - 1] = twos.thisHash();
     EXPECT_EQ(twos.repetitions(), 1) << "the other side's plies cannot match";
 
     Position<Variant::Chess> reset{};
-    history(reset, {0xA, 0xB, 0xC, 0xB, 0xA});
+    History(reset, {0xA, 0xB, 0xC, 0xB, 0xA});
     reset.halfMoves = {0, 0, 1, 2, 3};
     EXPECT_EQ(reset.sinceReset(), 3);
     EXPECT_EQ(reset.repetitions(), 1) << "an odd-ply reset walls off ply 0";
 
     Position<Variant::Chess> loaded{};
-    history(loaded, {0xA, 0xB, 0xA});
+    History(loaded, {0xA, 0xB, 0xA});
     loaded.halfMoves[loaded.clock] = 40;
     EXPECT_EQ(loaded.repetitions(), 2) << "a mid-count FEN holds less history";
 }
@@ -772,7 +772,7 @@ TEST(PositionTest, RepetitionsBoundsTheWalk) {
 // but the root itself is not inside the tree.
 TEST(PositionTest, RepetitionsCountsInTreeRepeatsTwice) {
     Position<Variant::Chess> p{};
-    history(p, {0xA, 0xB, 0xA});
+    History(p, {0xA, 0xB, 0xA});
 
     EXPECT_EQ(p.repetitions(0), 2) << "game rule: a plain twofold";
     EXPECT_EQ(p.repetitions(4), 3) << "repeat sits two plies past the root";
@@ -861,7 +861,7 @@ TEST(PositionTest, MakeMoveMovesCapturesAndPromotes) {
     EXPECT_EQ(quiet.toMove, Black);
     EXPECT_EQ(quiet.clock, 1);
     EXPECT_EQ(quiet.lastPlayed().data, m.data);
-    expectConsistent(quiet);
+    ExpectConsistent(quiet);
 
     Position<Variant::Chess> capture{};
     capture.readFen("n3k3/8/8/8/8/8/8/R3K3 w - - 0 1");
@@ -872,7 +872,7 @@ TEST(PositionTest, MakeMoveMovesCapturesAndPromotes) {
     EXPECT_EQ(capture.pieceAt(E::at(8, 0)), rook) << "victim replaced";
     EXPECT_TRUE(capture.sides[White].test(E::at(8, 0)));
     EXPECT_FALSE(capture.sides[Black].test(E::at(8, 0)));
-    expectConsistent(capture);
+    ExpectConsistent(capture);
 
     // A promotion capture is the awkward one: moving, ending and victim all
     // land on the pawn board or the queen board rather than one each.
@@ -885,7 +885,7 @@ TEST(PositionTest, MakeMoveMovesCapturesAndPromotes) {
                               .victim = pawn}));
     EXPECT_TRUE(promote.pieces[pawn].empty()) << "both pawns left the board";
     EXPECT_EQ(promote.pieceAt(E::at(8, 1)), queen);
-    expectConsistent(promote);
+    ExpectConsistent(promote);
 }
 
 TEST(PositionTest, MakeMoveHandlesEnPassant) {
@@ -902,7 +902,7 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
         << "the victim stood beside, not under";
     EXPECT_EQ(w.pieceAt(E::at(6, 4)), pawn);
     EXPECT_EQ(w.thisPassant(), Bits<Variant::Chess>::noSquare()) << "spent";
-    expectConsistent(w);
+    ExpectConsistent(w);
 
     Position<Variant::Chess> b{};
     b.readFen("4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1");
@@ -912,7 +912,7 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
                         .victim = pawn,
                         .enPassant = true}));
     EXPECT_EQ(b.pieceAt(E::at(4, 4)), -1) << "behind runs the other way";
-    expectConsistent(b);
+    ExpectConsistent(b);
 
     Position<Variant::Chess> p{};
     p.setStartPos();
@@ -921,7 +921,7 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
                         .moving = pawn,
                         .doublePush = true}));
     EXPECT_EQ(p.thisPassant(), E::at(3, 4)) << "e3, the square e2e4 crossed";
-    expectConsistent(p);
+    ExpectConsistent(p);
 
     p.makeMove(E::move({.from = E::at(7, 4),
                         .to = E::at(5, 4),
@@ -932,7 +932,7 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
     p.makeMove(
         E::move({.from = E::at(1, 6), .to = E::at(3, 5), .moving = knight}));
     EXPECT_EQ(p.thisPassant(), Bits<Variant::Chess>::noSquare());
-    expectConsistent(p);
+    ExpectConsistent(p);
 
     // Gothic's rank step is 16, not its ten files.
     using G = Enc<Variant::Gothic>;
@@ -943,7 +943,7 @@ TEST(PositionTest, MakeMoveHandlesEnPassant) {
                         .moving = G::index(Piece::Pawn),
                         .doublePush = true}));
     EXPECT_EQ(g.thisPassant(), G::at(3, 4));
-    expectConsistent(g);
+    ExpectConsistent(g);
 }
 
 TEST(PositionTest, MakeMoveHandlesCastling) {
@@ -961,7 +961,7 @@ TEST(PositionTest, MakeMoveHandlesCastling) {
     EXPECT_EQ(p.pieceAt(f1), rook) << "the rook rode along";
     EXPECT_EQ(p.pieceAt(h1), -1);
     EXPECT_EQ(p.castles.castleRights[1], 0b1100) << "White's bits are spent";
-    expectConsistent(p);
+    ExpectConsistent(p);
 }
 
 TEST(PositionTest, MakeMoveTracksTheHalfmoveClock) {
@@ -1040,7 +1040,7 @@ TEST(PositionTest, UnmakeMoveReversesEveryMoveKind) {
         SCOPED_TRACE(c.fen);
         Position<Variant::Chess> p{};
         p.readFen(c.fen);
-        expectRoundTrip(p, c.move);
+        ExpectRoundTrip(p, c.move);
     }
 }
 
@@ -1081,17 +1081,17 @@ TEST(PositionTest, UnmakeMoveRewindsASequence) {
 
 TEST(PositionTest, InsufficientCountsMinors) {
     constexpr Variant Chess = Variant::Chess;
-    EXPECT_TRUE(drawnWith<Chess>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"))
+    EXPECT_TRUE(DrawnWith<Chess>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"))
         << "bare kings";
-    EXPECT_TRUE(drawnWith<Chess>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1")) << "KN v K";
-    EXPECT_TRUE(drawnWith<Chess>("3bk3/8/8/8/8/8/8/4K3 w - - 0 1"))
+    EXPECT_TRUE(DrawnWith<Chess>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1")) << "KN v K";
+    EXPECT_TRUE(DrawnWith<Chess>("3bk3/8/8/8/8/8/8/4K3 w - - 0 1"))
         << "either side may hold it";
-    EXPECT_FALSE(drawnWith<Chess>("3bk3/8/8/8/8/8/8/4KN2 w - - 0 1"))
+    EXPECT_FALSE(DrawnWith<Chess>("3bk3/8/8/8/8/8/8/4KN2 w - - 0 1"))
         << "KN v KB is two minors";
 
     for (const std::string &rank : {"5P2/4K3", "8/4KR2", "8/4KQ2"}) {
         const std::string fen = "4k3/8/8/8/8/8/" + rank + " w - - 0 1";
-        EXPECT_FALSE(drawnWith<Chess>(fen)) << fen << " can mate";
+        EXPECT_FALSE(DrawnWith<Chess>(fen)) << fen << " can mate";
     }
 }
 
@@ -1099,17 +1099,17 @@ TEST(PositionTest, InsufficientCountsMinors) {
 // its ParadigmDragon, which is no minor.
 TEST(PositionTest, InsufficientFollowsTheVariantsRules) {
     EXPECT_TRUE(
-        drawnWith<Variant::Chaturanga>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+        DrawnWith<Variant::Chaturanga>("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
     for (const char glyph : {'N', 'B', 'Q'}) {
         const std::string fen =
             std::string("4k3/8/8/8/8/8/8/4K") + glyph + "2 w - - 0 1";
-        EXPECT_FALSE(drawnWith<Variant::Chaturanga>(fen))
+        EXPECT_FALSE(DrawnWith<Variant::Chaturanga>(fen))
             << fen << " still wins";
     }
 
-    EXPECT_TRUE(drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1"));
+    EXPECT_TRUE(DrawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KN2 w - - 0 1"));
     EXPECT_FALSE(
-        drawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
+        DrawnWith<Variant::Paradigm>("4k3/8/8/8/8/8/8/4KB2 w - - 0 1"));
 }
 
 TEST(PositionTest, MoveUCIWritesSquaresPromotionsAndCastles) {
@@ -1316,7 +1316,7 @@ TEST(UtilTest, StaticForVisitsEachIndexInOrder) {
     constexpr auto visited = [] {
         std::array<std::size_t, 4> out{};
         std::size_t n = 0;
-        Tilted::Util::staticFor<4>([&]<std::size_t I>() { out[n++] = I; });
+        Tilted::Util::StaticFor<4>([&]<std::size_t I>() { out[n++] = I; });
         return out;
     }();
     static_assert(visited == std::array<std::size_t, 4>{0, 1, 2, 3});

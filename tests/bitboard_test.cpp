@@ -170,7 +170,7 @@ TYPED_TEST(BitboardTest, PopLeastAscending) {
 
 // Brute-force open segment: when a and b share a rank/file/diagonal, walk unit
 // steps from a toward b collecting the squares strictly between.
-template <class BB> BB betweenRef(int ra, int fa, int rb, int fb) {
+template <class BB> BB BetweenRef(int ra, int fa, int rb, int fb) {
     using G = Geo<BB>;
     const int ddr = ra > rb ? ra - rb : rb - ra;
     const int ddf = fa > fb ? fa - fb : fb - fa;
@@ -198,7 +198,7 @@ TYPED_TEST(BitboardTest, Between) {
                     const Square a = G::bitOf(ra, fa);
                     const Square b = G::bitOf(rb, fb);
                     const TypeParam got = TypeParam::between(a, b);
-                    EXPECT_EQ(got, betweenRef<TypeParam>(static_cast<int>(ra),
+                    EXPECT_EQ(got, BetweenRef<TypeParam>(static_cast<int>(ra),
                                                          static_cast<int>(fa),
                                                          static_cast<int>(rb),
                                                          static_cast<int>(fb)))

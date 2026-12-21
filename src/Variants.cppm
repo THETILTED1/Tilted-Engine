@@ -24,7 +24,7 @@ struct Castle {
 
 // -1 when the list lacks the piece, which is how a variant with no royal ends
 // up with Royal = -1.
-constexpr int indexOf(std::span<const Piece> ps, Piece p) {
+constexpr int IndexOf(std::span<const Piece> ps, Piece p) {
     for (std::size_t i = 0; i < ps.size(); ++i)
         if (ps[i] == p)
             return static_cast<int>(i);
@@ -33,11 +33,11 @@ constexpr int indexOf(std::span<const Piece> ps, Piece p) {
 
 // Pieces minus every piece in Out, in order. Piece::None in Out removes
 // nothing, which is how a variant with no royal keeps its king.
-template <auto Pieces, auto Out> consteval auto without() {
+template <auto Pieces, auto Out> consteval auto Without() {
     constexpr std::size_t n = [] {
         std::size_t k = 0;
         for (Piece p : Pieces)
-            if (indexOf(Out, p) < 0)
+            if (IndexOf(Out, p) < 0)
                 ++k;
         return k;
     }();
@@ -45,7 +45,7 @@ template <auto Pieces, auto Out> consteval auto without() {
     std::array<Piece, n> result{};
     std::size_t i = 0;
     for (Piece p : Pieces)
-        if (indexOf(Out, p) < 0)
+        if (IndexOf(Out, p) < 0)
             result[i++] = p;
     return result;
 }
@@ -143,19 +143,19 @@ template <Variant V> struct Ruleset : Rules<V> {
 
     static constexpr std::size_t Types = Rules<V>::pieces.size();
     static constexpr int Royal =
-        indexOf(Rules<V>::pieces, Rules<V>::RoyalPiece);
+        IndexOf(Rules<V>::pieces, Rules<V>::RoyalPiece);
     static constexpr auto Promotions = [] {
         if constexpr (!Rules<V>::Promotions.empty())
             return Rules<V>::Promotions;
-        else if constexpr (indexOf(Rules<V>::pieces, Pawn) < 0)
+        else if constexpr (IndexOf(Rules<V>::pieces, Pawn) < 0)
             return std::array<Piece, 0>{};
         else
-            return without<Rules<V>::pieces,
+            return Without<Rules<V>::pieces,
                            std::array{Pawn, Rules<V>::RoyalPiece}>();
     }();
 
     static constexpr bool EnPassant =
-        indexOf(Rules<V>::pieces, Pawn) >= 0 && !Rules<V>::DoublePush.empty();
+        IndexOf(Rules<V>::pieces, Pawn) >= 0 && !Rules<V>::DoublePush.empty();
 
     static constexpr std::array<Bits<V>, 2> DoublePushFrom = [] {
         std::array<Bits<V>, 2> masks{};
@@ -299,7 +299,7 @@ template <> struct Rules<Variant::Gothic> : Defaults {
     static constexpr bool Supported = true;
 };
 
-// Two King slots: indexOf finds the first, so Royal lands on it and the second
+// Two King slots: IndexOf finds the first, so Royal lands on it and the second
 // is an ordinary capturable king.
 template <> struct Rules<Variant::BehindTheMirror> : Defaults {
     static constexpr auto pieces =
@@ -346,7 +346,7 @@ template <> struct Rules<Variant::Tinyhouse> : Defaults {
     static constexpr std::string_view Name = "tinyhouse";
     static constexpr Shape Dims{4, 4};
     static constexpr int Stalemate = 1;
-    static constexpr auto Drops = without<pieces, std::array{King}>();
+    static constexpr auto Drops = Without<pieces, std::array{King}>();
     static constexpr std::array<std::size_t, 0> DoublePush{};
     static constexpr bool Castling = false;
 };
@@ -354,7 +354,7 @@ template <> struct Rules<Variant::Tinyhouse> : Defaults {
 template <> struct Rules<Variant::Crazyhouse> : Defaults {
     static constexpr std::string_view Name = "crazyhouse";
     static constexpr std::string_view StartFen = StandardFen;
-    static constexpr auto Drops = without<pieces, std::array{King}>();
+    static constexpr auto Drops = Without<pieces, std::array{King}>();
 };
 
 // Hawk and elephant wait in hand to be gated in, never dropped freely.
@@ -450,9 +450,9 @@ template <> struct Rules<Variant::Trapdoor> : Defaults {
 
 // Whether the variant fields any of these pieces, so a caller can skip work no
 // piece on its board could do.
-template <Variant V> inline constexpr bool hasAny(std::span<const Piece> ps) {
+template <Variant V> inline constexpr bool HasAny(std::span<const Piece> ps) {
     for (Piece p : ps)
-        if (indexOf(Ruleset<V>::pieces, p) >= 0)
+        if (IndexOf(Ruleset<V>::pieces, p) >= 0)
             return true;
     return false;
 }

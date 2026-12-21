@@ -12,7 +12,7 @@ import Move;
 import Bitboard; // to anchor the hand-derived widths against the real geometry
 
 using Tilted::Bits;
-using Tilted::indexOf;
+using Tilted::IndexOf;
 using Tilted::Move;
 using Tilted::Piece;
 using Tilted::Ruleset;
@@ -32,9 +32,9 @@ constexpr std::size_t castlingBit = victimBit + pc;     // 21
 constexpr std::size_t enPassantBit = castlingBit + 1;   // 22
 constexpr std::size_t doublePushBit = enPassantBit + 1; // 23
 
-constexpr int PAWN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
-constexpr int ROOK = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Rook);
-constexpr int QUEEN = indexOf(Ruleset<Variant::Chess>::pieces, Piece::Queen);
+constexpr int PAWN = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::Pawn);
+constexpr int ROOK = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::Rook);
+constexpr int QUEEN = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::Queen);
 } // namespace chess
 
 // e7e5: mover and ending piece agree, nothing captured, double push set.
@@ -97,7 +97,7 @@ TEST(MoveTest, XXLDecodesItsWideFields) {
     constexpr std::size_t victimBit = 2 * sq + 2 * pc;        // 24
     constexpr std::size_t doublePushBit = victimBit + pc + 2; // 30
     constexpr int AMAZON =
-        indexOf(Ruleset<Variant::XXL>::pieces, Piece::Amazon);
+        IndexOf(Ruleset<Variant::XXL>::pieces, Piece::Amazon);
 
     const Move<Variant::XXL> m{
         221u | (13u << sq) | (std::uint32_t(AMAZON) << (2 * sq)) |
@@ -154,7 +154,7 @@ TEST(MoveTest, SeirawanNamesThePieceItGates) {
 TEST(MoveTest, BuildersMatchTheHandLayout) {
     using namespace chess;
     using M = Move<Variant::Chess>;
-    constexpr int KING = indexOf(Ruleset<Variant::Chess>::pieces, Piece::King);
+    constexpr int KING = IndexOf(Ruleset<Variant::Chess>::pieces, Piece::King);
     const auto word = [](Square from, Square to, int moving, int ending,
                          int victim) {
         return std::uint32_t(from) | std::uint32_t(to) << toBit |
