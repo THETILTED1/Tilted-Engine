@@ -54,4 +54,12 @@ export template <typename F> consteval std::size_t maxOverVariants(F f) {
     return max;
 }
 
+export template <typename T, std::size_t... N>
+consteval auto join(const std::array<T, N> &...parts) {
+    std::array<T, (N + ...)> out{};
+    auto at = out.begin();
+    ((at = std::ranges::copy(parts, at).out), ...);
+    return out;
+}
+
 } // namespace Tilted::Util

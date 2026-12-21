@@ -83,37 +83,13 @@ bool Position<V>::insufficient() const
 template <Variant V>
     requires(Ruleset<V>::Supported)
 Bits<V> Position<V>::isAttacked(const Square &s, const Color &c) const {
-    constexpr std::size_t M = Ruleset<V>::Dims.ranks, N = Ruleset<V>::Dims.cols;
-    const Bits<V> occ = occupied(), army = sides[c];
+    const Bits<V> occ = occupied();
+    const auto lines = Attacks::LinesThrough<Ruleset<V>::pieces>(s, occ);
     Bits<V> attackers{};
-
-    Util::staticFor<Attacks::Shapes.size()>([&]<std::size_t I>() {
-        constexpr auto shape = Attacks::Shapes[I];
-        if constexpr (hasAny<V>(shape))
-            attackers |=
-                Attacks::PieceAttacks<shape[0]>(s, occ) & anyOf(shape) & army;
+    Util::staticFor<Ruleset<V>::Types>([&]<std::size_t I>() {
+        attackers |= Attacks::PieceAttackers<Ruleset<V>::pieces[I]>(
+            c, s, occ, lines, pieces[I] & sides[c]);
     });
-
-    if constexpr (hasAny<V>(Attacks::PawnLike))
-        attackers |= Attacks::PawnAttacks<M, N>(static_cast<Color>(!c), s) &
-                     anyOf(Attacks::PawnLike) & army;
-
-    if constexpr (hasAny<V>(Attacks::HorseLike))
-        for (Bits<V> b = anyOf(Attacks::HorseLike) & army &
-                         Attacks::KnightAttacks<M, N>(s);
-             !b.empty();) {
-            const Square from = b.popLeastSquare();
-            if (Attacks::HorseAttacks(from, occ).test(s))
-                attackers |= Bits<V>::squareToBitboard(from);
-        }
-
-    if constexpr (hasAny<V>(Attacks::GrasshopperLike))
-        for (Bits<V> b = anyOf(Attacks::GrasshopperLike) & army; !b.empty();) {
-            const Square from = b.popLeastSquare();
-            if (Attacks::GrasshopperAttacks(from, occ).test(s))
-                attackers |= Bits<V>::squareToBitboard(from);
-        }
-
     return attackers;
 }
 

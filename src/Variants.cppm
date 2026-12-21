@@ -448,13 +448,4 @@ template <> struct Rules<Variant::Trapdoor> : Defaults {
     static constexpr int Doors = 12;
 };
 
-// Whether the variant fields any of these pieces, so a caller can skip work no
-// piece on its board could do.
-template <Variant V> inline constexpr bool hasAny(std::span<const Piece> ps) {
-    for (Piece p : ps)
-        if (indexOf(Ruleset<V>::pieces, p) >= 0)
-            return true;
-    return false;
-}
-
 } // namespace Tilted

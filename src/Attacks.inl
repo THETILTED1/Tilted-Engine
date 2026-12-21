@@ -2,98 +2,105 @@
 
 namespace Tilted::Attacks {
 
-// Build a leaper table
-template <std::size_t M, std::size_t N, typename Step>
-constexpr auto makeLeaperTable(Step step) {
-    std::array<Bitboard<M, N>, Bitboard<M, N>::noSquare()> table{};
-    for (std::size_t r = 0; r < M; ++r)
-        for (std::size_t f = 0; f < N; ++f) {
-            const Square s = r * Bitboard<M, N>::innerCols() + f;
-            table[s] = step(Bitboard<M, N>::squareToBitboard(s));
+// P's capturing steps for side C as White sees them. Reversed, they find who
+// attacks a square: a step turns around, its leg measured from the far end.
+template <Piece P, bool Reverse, Color C> consteval auto stepsOf() {
+    constexpr auto &steps = Movement<P>::steps;
+    constexpr auto captures = static_cast<std::size_t>(
+        std::ranges::count_if(steps, [](Step s) { return s.mode & Capture; }));
+    std::array<Step, captures> leaps{};
+    std::size_t k = 0;
+    const int turn = C == White ? 1 : -1;
+    for (const Step s : steps)
+        if (s.mode & Capture) {
+            const Step l{turn * s.ahead, s.aside, Capture, turn * s.legAhead,
+                         s.legAside};
+            const bool legged = s.legAhead || s.legAside;
+            leaps[k++] = !Reverse ? l
+                                  : Step{-l.ahead, -l.aside, Capture,
+                                         legged ? l.legAhead - l.ahead : 0,
+                                         legged ? l.legAside - l.aside : 0};
+        }
+    std::ranges::sort(leaps);
+    return leaps;
+}
+
+// Rank 0 is Black's back rank, so a step ahead lowers the rank.
+template <std::size_t M, std::size_t N>
+constexpr Square shifted(Square s, int ahead, int aside) {
+    const std::size_t cols = Bitboard<M, N>::innerCols();
+    const int r = static_cast<int>(s / cols) - ahead;
+    const int f = static_cast<int>(s % cols) + aside;
+    if (r < 0 || r >= static_cast<int>(M) || f < 0 || f >= static_cast<int>(N))
+        return Bitboard<M, N>::noSquare();
+    return static_cast<Square>(r) * cols + static_cast<Square>(f);
+}
+
+template <auto Leaps>
+inline constexpr auto Legs = [] {
+    constexpr auto found = [] {
+        std::array<std::pair<int, int>, Leaps.size()> legs{};
+        std::size_t k = 0;
+        for (const Step l : Leaps)
+            if (const std::pair leg{l.legAhead, l.legAside};
+                leg != std::pair{0, 0} &&
+                std::ranges::find(legs.begin(), legs.begin() + k, leg) ==
+                    legs.begin() + k)
+                legs[k++] = leg;
+        return std::pair{legs, k};
+    }();
+    std::array<std::pair<int, int>, found.second> legs{};
+    std::ranges::copy_n(found.first.begin(), found.second, legs.begin());
+    return legs;
+}();
+
+template <auto Leaps, std::size_t M, std::size_t N>
+inline constexpr auto FreeLeaps = [] {
+    using B = Bitboard<M, N>;
+    std::array<B, B::noSquare()> table{};
+    for (Square s = 0; s < B::noSquare(); ++s)
+        for (const Step l : Leaps)
+            if (const Square t = shifted<M, N>(s, l.ahead, l.aside);
+                !l.legAhead && !l.legAside && s % B::innerCols() < N &&
+                t != B::noSquare())
+                table[s] |= B::squareToBitboard(t);
+    return table;
+}();
+
+// Per square and leg: the leg's square, and where the leaps through it land.
+// A leg off the board keeps nothing.
+template <auto Leaps, std::size_t M, std::size_t N>
+inline constexpr auto LeggedLeaps = [] {
+    using B = Bitboard<M, N>;
+    constexpr auto legs = Legs<Leaps>;
+    std::array<std::array<std::pair<Square, B>, legs.size()>, B::noSquare()>
+        table{};
+    for (Square s = 0; s < B::noSquare(); ++s)
+        for (std::size_t k = 0; k < legs.size(); ++k) {
+            const Square leg = shifted<M, N>(s, legs[k].first, legs[k].second);
+            if (s % B::innerCols() >= N || leg == B::noSquare())
+                continue;
+            table[s][k].first = leg;
+            for (const Step l : Leaps)
+                if (const Square t = shifted<M, N>(s, l.ahead, l.aside);
+                    std::pair{l.legAhead, l.legAside} == legs[k] &&
+                    t != B::noSquare())
+                    table[s][k].second |= B::squareToBitboard(t);
         }
     return table;
-}
+}();
 
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> WazirAttacks(Square s) {
-    static constexpr auto table =
-        makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-            return b.north() | b.south() | b.east() | b.west();
-        });
-    return table[s];
-}
-
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> FerzAttacks(Square s) {
-    static constexpr auto table =
-        makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-            return b.northEast() | b.northWest() | b.southEast() |
-                   b.southWest();
-        });
-    return table[s];
-}
-
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> DabbabaAttacks(Square s) {
-    static constexpr auto table =
-        makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-            return b.north().north() | b.south().south() | b.east().east() |
-                   b.west().west();
-        });
-    return table[s];
-}
-
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> AlfilAttacks(Square s) {
-    static constexpr auto table =
-        makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-            return b.northEast().northEast() | b.northWest().northWest() |
-                   b.southEast().southEast() | b.southWest().southWest();
-        });
-    return table[s];
-}
-
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> KnightAttacks(Square s) {
-    static constexpr auto table =
-        makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-            return b.north().north().east() | b.north().north().west() |
-                   b.south().south().east() | b.south().south().west() |
-                   b.east().east().north() | b.east().east().south() |
-                   b.west().west().north() | b.west().west().south();
-        });
-    return table[s];
-}
-
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> CamelAttacks(Square s) {
-    static constexpr auto table =
-        makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-            return b.north().north().north().east() |
-                   b.north().north().north().west() |
-                   b.south().south().south().east() |
-                   b.south().south().south().west() |
-                   b.east().east().east().north() |
-                   b.east().east().east().south() |
-                   b.west().west().west().north() |
-                   b.west().west().west().south();
-        });
-    return table[s];
-}
-
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> PawnAttacks(Color c, Square s) {
-    static constexpr std::array<
-        std::array<Bitboard<M, N>, M * Bitboard<M, N>::innerCols()>, 2>
-        table = {
-            makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-                return b.southEast() | b.southWest();
-            }),
-            makeLeaperTable<M, N>([](const Bitboard<M, N> &b) {
-                return b.northEast() | b.northWest();
-            }),
-        };
-    return table[c][s];
+template <auto Leaps, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N> leap(Square s, const Bitboard<M, N> &occ) {
+    Bitboard<M, N> to{};
+    if constexpr (std::ranges::any_of(
+                      Leaps, [](Step l) { return !l.legAhead && !l.legAside; }))
+        to = FreeLeaps<Leaps, M, N>[s];
+    if constexpr (!Legs<Leaps>.empty())
+        for (const auto &[leg, through] : LeggedLeaps<Leaps, M, N>[s])
+            if (!occ.test(leg))
+                to |= through;
+    return to;
 }
 
 // Hyperbola quintessence on one line: the slider's ray in both directions,
@@ -110,13 +117,6 @@ constexpr Bitboard<M, N> lineAttacks(const Bitboard<M, N> &slider,
     return (up ^ down) & mask;
 }
 
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> BishopAttacks(Square s, const Bitboard<M, N> &occ) {
-    const Bitboard<M, N> slider = Bitboard<M, N>::squareToBitboard(s);
-    return lineAttacks(slider, occ, Bitboard<M, N>::diagonalMask(s)) |
-           lineAttacks(slider, occ, Bitboard<M, N>::antiDiagonalMask(s));
-}
-
 // rankMirror can't reverse a rank, so the rank slides as one integer.
 template <std::size_t M, std::size_t N>
 constexpr Bitboard<M, N> rankAttacks(Square s, const Bitboard<M, N> &occ) {
@@ -128,23 +128,122 @@ constexpr Bitboard<M, N> rankAttacks(Square s, const Bitboard<M, N> &occ) {
     return Bitboard<M, N>::fromRankBits(s, east | west);
 }
 
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> RookAttacks(Square s, const Bitboard<M, N> &occ) {
-    const Bitboard<M, N> slider = Bitboard<M, N>::squareToBitboard(s);
-    return lineAttacks(slider, occ, Bitboard<M, N>::fileMask(s)) |
-           rankAttacks(s, occ);
+// P's rays for side C as bits over the lines file, rank, diagonal (rank + file
+// fixed) and anti-diagonal: 2L toward higher squares on line L, 2L + 1 lower.
+template <Piece P, bool Reverse, Color C> consteval unsigned raysOf() {
+    unsigned rays = 0;
+    for (const Ray r : Movement<P>::rays) {
+        const int turn = Reverse ? -1 : 1;
+        const int dr = turn * (C == White ? -r.ahead : r.ahead);
+        const int df = turn * r.aside;
+        const int line = df == 0 ? 0 : dr == 0 ? 1 : dr == -df ? 2 : 3;
+        rays |= 1u << (2 * line + (dr < 0 || (dr == 0 && df < 0)));
+    }
+    return rays;
 }
 
-// Horse (Xiangqi knight)
-template <std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> HorseAttacks(Square s, const Bitboard<M, N> &occ) {
-    const Bitboard<M, N> legs = WazirAttacks<M, N>(s) & occ;
-    const Bitboard<M, N> blocked = legs.northEast() | legs.northWest() |
-                                   legs.southEast() | legs.southWest();
-    return KnightAttacks<M, N>(s) & ~blocked;
+template <unsigned Rays, std::size_t M, std::size_t N>
+constexpr std::array<Bitboard<M, N>, 4> slide(Square s,
+                                              const Bitboard<M, N> &occ) {
+    const auto from = Bitboard<M, N>::squareToBitboard(s);
+    std::array<Bitboard<M, N>, 4> lines{};
+    if constexpr ((Rays & 0x03) != 0)
+        lines[0] = lineAttacks(from, occ, Bitboard<M, N>::fileMask(s));
+    if constexpr ((Rays & 0x0c) != 0)
+        lines[1] = rankAttacks(s, occ);
+    if constexpr ((Rays & 0x30) != 0)
+        lines[2] = lineAttacks(from, occ, Bitboard<M, N>::diagonalMask(s));
+    if constexpr ((Rays & 0xc0) != 0)
+        lines[3] = lineAttacks(from, occ, Bitboard<M, N>::antiDiagonalMask(s));
+    return lines;
 }
 
-// Grasshopper
+// A ray one way along a line is the line's half above or below s.
+template <unsigned Ways, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N> halves(const Bitboard<M, N> &line,
+                                const Bitboard<M, N> &above) {
+    if constexpr (Ways == 3)
+        return line;
+    else if constexpr (Ways == 1)
+        return line & above;
+    else if constexpr (Ways == 2)
+        return line & ~above;
+    else
+        return {};
+}
+
+template <unsigned Rays, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N> along(Square s,
+                               const std::array<Bitboard<M, N>, 4> &lines) {
+    const Bitboard<M, N> above =
+        Bitboard<M, N>{} - (Bitboard<M, N>::squareToBitboard(s) << 1);
+    return halves<Rays & 3>(lines[0], above) |
+           halves<(Rays >> 2) & 3>(lines[1], above) |
+           halves<(Rays >> 4) & 3>(lines[2], above) |
+           halves<(Rays >> 6) & 3>(lines[3], above);
+}
+
+template <Piece P, bool Reverse, Color C, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N> reachAs(Square s, const Bitboard<M, N> &occ,
+                                 const std::array<Bitboard<M, N>, 4> &lines) {
+    return leap<stepsOf<P, Reverse, C>(), M, N>(s, occ) |
+           along<raysOf<P, Reverse, C>()>(s, lines);
+}
+
+template <Piece P, bool Reverse, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N> reach(Color c, Square s, const Bitboard<M, N> &occ,
+                               const std::array<Bitboard<M, N>, 4> &lines) {
+    if constexpr (stepsOf<P, Reverse, White>() ==
+                      stepsOf<P, Reverse, Black>() &&
+                  raysOf<P, Reverse, White>() == raysOf<P, Reverse, Black>())
+        return reachAs<P, Reverse, White>(s, occ, lines);
+    else
+        return c == White ? reachAs<P, Reverse, White>(s, occ, lines)
+                          : reachAs<P, Reverse, Black>(s, occ, lines);
+}
+
+template <Piece P, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N> PieceAttacks(Color c, Square s,
+                                      const Bitboard<M, N> &occ) {
+    constexpr unsigned rays =
+        raysOf<P, false, White>() | raysOf<P, false, Black>();
+    Bitboard<M, N> to = reach<P, false>(c, s, occ, slide<rays>(s, occ));
+    if constexpr (Movement<P>::hops)
+        to |= GrasshopperAttacks(s, occ);
+    return to;
+}
+
+template <auto Pieces, std::size_t M, std::size_t N>
+constexpr std::array<Bitboard<M, N>, 4>
+LinesThrough(Square s, const Bitboard<M, N> &occ) {
+    constexpr unsigned rays = [] {
+        unsigned rays = 0;
+        Util::staticFor<Pieces.size()>([&]<std::size_t I>() {
+            rays |= raysOf<Pieces[I], true, White>() |
+                    raysOf<Pieces[I], true, Black>();
+        });
+        return rays;
+    }();
+    return slide<rays>(s, occ);
+}
+
+template <Piece P, std::size_t M, std::size_t N>
+constexpr Bitboard<M, N>
+PieceAttackers(Color c, Square s, const Bitboard<M, N> &occ,
+               const std::array<Bitboard<M, N>, 4> &lines,
+               const Bitboard<M, N> &from) {
+    if constexpr (Movement<P>::hops) {
+        Bitboard<M, N> attackers{};
+        for (Bitboard<M, N> b = from; !b.empty();) {
+            const Square t = b.popLeastSquare();
+            if (PieceAttacks<P>(c, t, occ).test(s))
+                attackers |= Bitboard<M, N>::squareToBitboard(t);
+        }
+        return attackers;
+    } else
+        return reach<P, true>(c, s, occ, lines) & from;
+}
+
 template <std::size_t M, std::size_t N>
 constexpr Bitboard<M, N> GrasshopperAttacks(Square s,
                                             const Bitboard<M, N> &occ) {
@@ -159,59 +258,6 @@ constexpr Bitboard<M, N> GrasshopperAttacks(Square s,
            (rank & above).east() | (rank & ~above).west() |
            (diag & above).southWest() | (diag & ~above).northEast() |
            (anti & above).southEast() | (anti & ~above).northWest();
-}
-
-// Value-dependent, so the trailing else's static_assert fires only if an
-// unhandled piece is actually instantiated (not for every handled one).
-template <Piece> constexpr bool unhandledPiece = false;
-
-// Compile-time dispatch.
-template <Piece P, std::size_t M, std::size_t N>
-constexpr Bitboard<M, N> PieceAttacks(Square s, const Bitboard<M, N> &occ) {
-    static_assert(P != Piece::Pawn,
-                  "pawns are color-dependent; use PawnAttacks");
-    // Standard pieces.
-    if constexpr (P == Piece::Knight)
-        return KnightAttacks<M, N>(s);
-    else if constexpr (P == Piece::Bishop)
-        return BishopAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::Rook)
-        return RookAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::Queen)
-        return BishopAttacks<M, N>(s, occ) | RookAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::King)
-        return WazirAttacks<M, N>(s) | FerzAttacks<M, N>(s);
-    // Fairy pieces (ascending value).
-    else if constexpr (P == Piece::Alfil)
-        return AlfilAttacks<M, N>(s);
-    else if constexpr (P == Piece::Dabbaba)
-        return DabbabaAttacks<M, N>(s);
-    else if constexpr (P == Piece::Ferz)
-        return FerzAttacks<M, N>(s);
-    else if constexpr (P == Piece::Wazir)
-        return WazirAttacks<M, N>(s);
-    else if constexpr (P == Piece::Camel)
-        return CamelAttacks<M, N>(s);
-    else if constexpr (P == Piece::Grasshopper)
-        return GrasshopperAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::XiangqiHorse)
-        return HorseAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::Wildebeest)
-        return KnightAttacks<M, N>(s) | CamelAttacks<M, N>(s);
-    else if constexpr (P == Piece::ParadigmDragon)
-        return BishopAttacks<M, N>(s, occ) | HorseAttacks<M, N>(s, occ);
-    else if constexpr (P == Piece::General)
-        return WazirAttacks<M, N>(s) | FerzAttacks<M, N>(s) |
-               KnightAttacks<M, N>(s);
-    else if constexpr (P == Piece::Archbishop)
-        return BishopAttacks<M, N>(s, occ) | KnightAttacks<M, N>(s);
-    else if constexpr (P == Piece::Chancellor)
-        return RookAttacks<M, N>(s, occ) | KnightAttacks<M, N>(s);
-    else if constexpr (P == Piece::Amazon)
-        return BishopAttacks<M, N>(s, occ) | RookAttacks<M, N>(s, occ) |
-               KnightAttacks<M, N>(s);
-    else
-        static_assert(unhandledPiece<P>, "unhandled piece");
 }
 
 } // namespace Tilted::Attacks
